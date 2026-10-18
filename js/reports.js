@@ -2,18 +2,64 @@
  * Monthly Timesheet & Export Reports Module
  * Generates matrix timesheet, CSV exports, Excel spreadsheets, and print views
  * Intelligently adapts to purpose: Staff, Students, or Both
+ * Fully supports subject-wise attendance taken by different teachers
  */
 
 const ReportsModule = {
   currentMonth: new Date().getMonth(), // 0-indexed
   currentYear: new Date().getFullYear(),
+  reportType: "staff", // "staff" or "students"
+  selectedClassId: "all",
+  selectedSubjectId: "all",
+  classes: [],
+  subjects: [],
 
   init() {
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    this.reportType = (purpose === "students") ? "students" : "staff";
     this.setupEventListeners();
   },
 
   async loadReports() {
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const switcher = document.getElementById("report-type-switcher");
+    const studentFilters = document.getElementById("report-student-filters");
+    const staffBtn = document.getElementById("btn-report-type-staff");
+    const stdBtn = document.getElementById("btn-report-type-students");
+
+    if (purpose === "both") {
+      if (switcher) switcher.classList.remove("hidden");
+      if (this.reportType === "students") {
+        if (studentFilters) studentFilters.classList.remove("hidden");
+        if (stdBtn) {
+          stdBtn.className = "report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-indigo-400 border-indigo-500 bg-slate-800/80";
+        }
+        if (staffBtn) {
+          staffBtn.className = "report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-slate-400 border-transparent hover:text-slate-200";
+        }
+      } else {
+        if (studentFilters) studentFilters.classList.add("hidden");
+        if (staffBtn) {
+          staffBtn.className = "report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-indigo-400 border-indigo-500 bg-slate-800/80";
+        }
+        if (stdBtn) {
+          stdBtn.className = "report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-slate-400 border-transparent hover:text-slate-200";
+        }
+      }
+    } else if (purpose === "students") {
+      this.reportType = "students";
+      if (switcher) switcher.classList.add("hidden");
+      if (studentFilters) studentFilters.classList.remove("hidden");
+    } else {
+      this.reportType = "staff";
+      if (switcher) switcher.classList.add("hidden");
+      if (studentFilters) studentFilters.classList.add("hidden");
+    }
+
     this.populateMonthYearSelectors();
+    if (this.reportType === "students") {
+      await this.populateStudentFilters();
+    }
     await this.renderMonthlyTimesheet();
   },
 
@@ -29,9 +75,40 @@ const ReportsModule = {
     if (yearSelect) {
       const curY = new Date().getFullYear();
       yearSelect.innerHTML = `
-        <option value="${curY}" selected>${curY}</option>
-        <option value="${curY - 1}">${curY - 1}</option>
+        <option value="${curY}" ${this.currentYear === curY ? "selected" : ""}>${curY}</option>
+        <option value="${curY - 1}" ${this.currentYear === curY - 1 ? "selected" : ""}>${curY - 1}</option>
       `;
+    }
+  },
+
+  async populateStudentFilters() {
+    const classSelect = document.getElementById("report-student-class-select");
+    const subjectSelect = document.getElementById("report-student-subject-select");
+
+    if (classSelect) {
+      this.classes = await DB.getClasses();
+      let classHtml = `<option value="all">All Classes / Grades</option>`;
+      classHtml += this.classes.map(c => `
+        <option value="${c.id}" ${this.selectedClassId === c.id ? "selected" : ""}>
+          ${c.name}${c.section ? " (" + c.section + ")" : ""}
+        </option>
+      `).join("");
+      classSelect.innerHTML = classHtml;
+    }
+
+    if (subjectSelect) {
+      const classFilter = this.selectedClassId !== "all" ? this.selectedClassId : null;
+      this.subjects = await DB.getSubjects(classFilter);
+      let subHtml = `<option value="all">All Subjects (Combined)</option>`;
+      subHtml += this.subjects.map(s => {
+        const teacher = s.teacher_name ? ` (${s.teacher_name})` : "";
+        return `
+          <option value="${s.id}" ${this.selectedSubjectId === s.id ? "selected" : ""}>
+            ${s.name}${s.code ? " [" + s.code + "]" : ""}${teacher}
+          </option>
+        `;
+      }).join("");
+      subjectSelect.innerHTML = subHtml;
     }
   },
 
@@ -42,30 +119,46 @@ const ReportsModule = {
 
     tableBody.innerHTML = `<tr><td colspan="35" class="py-10 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin text-2xl text-indigo-500 mb-2"></i><p>Building monthly timesheet...</p></td></tr>`;
 
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
     const daysInMonth = new Date(this.currentYear, this.currentMonth + 1, 0).getDate();
     const startStr = `${this.currentYear}-${String(this.currentMonth + 1).padStart(2, "0")}-01`;
     const endStr = `${this.currentYear}-${String(this.currentMonth + 1).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
 
-    if (purpose === "students") {
+    if (this.reportType === "students") {
       // ------------------------------------------
-      // STUDENT MONTHLY ATTENDANCE MATRIX
+      // STUDENT MONTHLY ATTENDANCE MATRIX (SUBJECT-WISE)
       // ------------------------------------------
-      const students = await DB.getStudents();
-      const monthRecords = await DB.getStudentAttendanceReport({ startDate: startStr, endDate: endStr });
+      let students = await DB.getStudents();
+      if (this.selectedClassId && this.selectedClassId !== "all") {
+        students = students.filter(s => s.class_id === this.selectedClassId);
+      }
 
+      const filters = { startDate: startStr, endDate: endStr };
+      if (this.selectedClassId && this.selectedClassId !== "all") {
+        filters.classId = this.selectedClassId;
+      }
+      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
+        filters.subjectId = this.selectedSubjectId;
+      }
+
+      const monthRecords = await DB.getStudentAttendanceReport(filters);
+
+      // Map: studentId -> (dateStr -> array of records)
       const stdRecordMap = new Map();
       monthRecords.forEach(r => {
         if (!stdRecordMap.has(r.student_id)) {
           stdRecordMap.set(r.student_id, new Map());
         }
-        stdRecordMap.get(r.student_id).set(r.date, r);
+        const dateMap = stdRecordMap.get(r.student_id);
+        if (!dateMap.has(r.date)) {
+          dateMap.set(r.date, []);
+        }
+        dateMap.get(r.date).push(r);
       });
 
       // 1. Build Table Header
       let headHtml = `
         <tr class="bg-slate-900 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          <th class="py-3 px-3 text-left sticky left-0 bg-slate-900 z-10 min-w-[180px]">Student</th>
+          <th class="py-3 px-3 text-left sticky left-0 bg-slate-900 z-10 min-w-[200px]">Student / Roll #</th>
       `;
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -89,7 +182,7 @@ const ReportsModule = {
       tableHead.innerHTML = headHtml;
 
       if (students.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="35" class="py-8 text-center text-slate-500 text-xs">No students registered yet in Supabase.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="35" class="py-8 text-center text-slate-500 text-xs">No students registered yet matching current filters.</td></tr>`;
         return;
       }
 
@@ -108,7 +201,7 @@ const ReportsModule = {
                 </div>
                 <div class="truncate">
                   <div class="font-semibold text-slate-200 truncate">${std.first_name} ${std.last_name || ''}</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Roll ${std.roll_number || 'N/A'} • ${std.class_name || ''}</div>
+                  <div class="text-[10px] text-slate-400 font-mono">Roll ${std.roll_number || 'N/A'} • ${std.classes?.name || std.class_name || ''}</div>
                 </div>
               </div>
             </td>
@@ -124,20 +217,48 @@ const ReportsModule = {
             continue;
           }
 
-          const log = stdLogs.get(dateStr);
-          if (log) {
-            if (log.status === "present") {
-              pCount++;
-              rowCells += `<td class="py-2 px-1 text-center bg-emerald-500/10 text-emerald-400 font-bold text-[11px]" title="${dateStr}: Present">P</td>`;
-            } else if (log.status === "late") {
-              lCount++;
-              rowCells += `<td class="py-2 px-1 text-center bg-amber-500/15 text-amber-400 font-bold text-[11px]" title="${dateStr}: Late">L</td>`;
-            } else if (log.status === "excused") {
-              exCount++;
-              rowCells += `<td class="py-2 px-1 text-center bg-sky-500/15 text-sky-400 font-bold text-[11px]" title="${dateStr}: Excused">EX</td>`;
+          const dayLogs = stdLogs.get(dateStr) || [];
+          if (dayLogs.length > 0) {
+            dayLogs.forEach(r => {
+              if (r.status === "present") pCount++;
+              else if (r.status === "late") lCount++;
+              else if (r.status === "excused") exCount++;
+              else if (r.status === "absent") aCount++;
+            });
+
+            if (dayLogs.length === 1) {
+              const log = dayLogs[0];
+              const subName = log.subjects?.name || log.subject_name || "General";
+              const teacher = log.subjects?.teacher_name || log.teacher_name || log.marked_by || "Teacher";
+              const tooltip = `${dateStr} • ${subName} (${teacher}): ${log.status.toUpperCase()}${log.remarks ? " - " + log.remarks : ""}`;
+
+              if (log.status === "present") {
+                rowCells += `<td class="py-2 px-1 text-center bg-emerald-500/10 text-emerald-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">P</td>`;
+              } else if (log.status === "late") {
+                rowCells += `<td class="py-2 px-1 text-center bg-amber-500/15 text-amber-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">L</td>`;
+              } else if (log.status === "excused") {
+                rowCells += `<td class="py-2 px-1 text-center bg-sky-500/15 text-sky-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">EX</td>`;
+              } else {
+                rowCells += `<td class="py-2 px-1 text-center bg-rose-500/15 text-rose-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">A</td>`;
+              }
             } else {
-              aCount++;
-              rowCells += `<td class="py-2 px-1 text-center bg-rose-500/15 text-rose-400 font-bold text-[11px]" title="${dateStr}: Absent">A</td>`;
+              // Multiple subject attendances recorded on this day
+              const tooltip = `${dateStr} (${dayLogs.length} subjects):\n` +
+                dayLogs.map(l => `• ${l.subjects?.name || l.subject_name || 'Subject'} (${l.subjects?.teacher_name || l.teacher_name || 'Teacher'}): ${l.status.toUpperCase()}`).join("\n");
+
+              const hasAbsent = dayLogs.some(l => l.status === "absent");
+              const hasLate = dayLogs.some(l => l.status === "late");
+              const allPresent = dayLogs.every(l => l.status === "present");
+
+              if (allPresent) {
+                rowCells += `<td class="py-2 px-1 text-center bg-emerald-500/10 text-emerald-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">P</td>`;
+              } else if (hasAbsent) {
+                rowCells += `<td class="py-2 px-1 text-center bg-rose-500/15 text-rose-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">A*</td>`;
+              } else if (hasLate) {
+                rowCells += `<td class="py-2 px-1 text-center bg-amber-500/15 text-amber-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">L*</td>`;
+              } else {
+                rowCells += `<td class="py-2 px-1 text-center bg-indigo-500/15 text-indigo-400 font-bold text-[11px] cursor-pointer" title="${tooltip}">${dayLogs.length}</td>`;
+              }
             }
           } else {
             const isPast = dateObj < new Date();
@@ -289,24 +410,36 @@ const ReportsModule = {
   // EXPORT TO CSV
   // ==========================================
   async exportToCSV() {
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    if (this.reportType === "students") {
+      const filters = {};
+      if (this.selectedClassId && this.selectedClassId !== "all") {
+        filters.classId = this.selectedClassId;
+      }
+      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
+        filters.subjectId = this.selectedSubjectId;
+      }
 
-    if (purpose === "students") {
-      const records = await DB.getStudentAttendanceReport();
+      const records = await DB.getStudentAttendanceReport(filters);
       if (records.length === 0) {
-        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records to export." });
+        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching current filters." });
         return;
       }
 
-      const headers = ["Roll Number", "Student Name", "Class", "Section", "Date", "Status", "Marked By", "Remarks"];
+      const headers = ["Roll Number", "Student Name", "Class", "Section", "Subject / Course", "Teacher / Instructor", "Date", "Status", "Marked By", "Remarks"];
       const rows = records.map(r => {
         const std = r.students || {};
         const cls = r.classes || {};
+        const sub = r.subjects || {};
+        const subName = sub.name || r.subject_name || "General";
+        const teacher = sub.teacher_name || r.teacher_name || r.marked_by || "Teacher";
+
         return [
           `"${std.roll_number || ''}"`,
           `"${std.first_name || ''} ${std.last_name || ''}"`,
           `"${cls.name || ''}"`,
           `"${cls.section || ''}"`,
+          `"${subName}"`,
+          `"${teacher}"`,
           `"${r.date}"`,
           `"${r.status}"`,
           `"${r.marked_by || ''}"`,
@@ -371,19 +504,31 @@ const ReportsModule = {
   // ==========================================
   async exportToExcel() {
     if (!window.XLSX) {
-      // Fallback to CSV if XLSX library is not accessible
       return this.exportToCSV();
     }
 
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    if (this.reportType === "students") {
+      const filters = {};
+      if (this.selectedClassId && this.selectedClassId !== "all") {
+        filters.classId = this.selectedClassId;
+      }
+      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
+        filters.subjectId = this.selectedSubjectId;
+      }
 
-    if (purpose === "students") {
-      const records = await DB.getStudentAttendanceReport();
+      const records = await DB.getStudentAttendanceReport(filters);
+      if (records.length === 0) {
+        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching current filters." });
+        return;
+      }
+
       const data = records.map(r => ({
         "Roll Number": r.students?.roll_number || "N/A",
         "Student Name": `${r.students?.first_name || ""} ${r.students?.last_name || ""}`.trim(),
         "Class": r.classes?.name || "General",
         "Section": r.classes?.section || "",
+        "Subject / Course": r.subjects?.name || r.subject_name || "General",
+        "Teacher / Instructor": r.subjects?.teacher_name || r.teacher_name || r.marked_by || "Teacher",
         "Date": r.date,
         "Status": (r.status || "").toUpperCase(),
         "Marked By": r.marked_by || "Teacher",
@@ -438,6 +583,42 @@ const ReportsModule = {
       yearSelect.addEventListener("change", e => {
         this.currentYear = parseInt(e.target.value, 10);
         this.renderMonthlyTimesheet();
+      });
+    }
+
+    // Student Filter: Class
+    const classSelect = document.getElementById("report-student-class-select");
+    if (classSelect) {
+      classSelect.addEventListener("change", async e => {
+        this.selectedClassId = e.target.value;
+        await this.populateStudentFilters();
+        this.renderMonthlyTimesheet();
+      });
+    }
+
+    // Student Filter: Subject
+    const subjectSelect = document.getElementById("report-student-subject-select");
+    if (subjectSelect) {
+      subjectSelect.addEventListener("change", e => {
+        this.selectedSubjectId = e.target.value;
+        this.renderMonthlyTimesheet();
+      });
+    }
+
+    // Report Type Switchers (Staff vs Students)
+    const staffBtn = document.getElementById("btn-report-type-staff");
+    if (staffBtn) {
+      staffBtn.addEventListener("click", () => {
+        this.reportType = "staff";
+        this.loadReports();
+      });
+    }
+
+    const stdBtn = document.getElementById("btn-report-type-students");
+    if (stdBtn) {
+      stdBtn.addEventListener("click", () => {
+        this.reportType = "students";
+        this.loadReports();
       });
     }
 

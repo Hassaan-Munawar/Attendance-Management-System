@@ -86,7 +86,18 @@ CREATE TABLE IF NOT EXISTS classes (
     CONSTRAINT unique_class_section UNIQUE (name, section)
 );
 
--- 6. STUDENTS TABLE
+-- 6. SUBJECTS / COURSES TABLE (Academic Subjects & Courses taught by Teachers)
+CREATE TABLE IF NOT EXISTS subjects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(50),
+    teacher_name VARCHAR(100),
+    class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 7. STUDENTS TABLE
 CREATE TABLE IF NOT EXISTS students (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     roll_number VARCHAR(50) NOT NULL UNIQUE,
@@ -100,18 +111,27 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 7. STUDENT ATTENDANCE TABLE (Classroom Roll-Call Attendance)
+-- 8. STUDENT ATTENDANCE TABLE (Subject-Wise Classroom Attendance by Different Teachers)
 CREATE TABLE IF NOT EXISTS student_attendance (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     class_id UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
+    subject_name VARCHAR(100),
+    teacher_name VARCHAR(100),
     date DATE NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'absent', 'late', 'excused')),
     remarks TEXT,
     marked_by VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
-    CONSTRAINT unique_student_class_date UNIQUE (student_id, class_id, date)
+    CONSTRAINT unique_student_class_subject_date UNIQUE (student_id, class_id, subject_id, date)
 );
+
+-- Migration helpers for existing databases
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS subject_id UUID REFERENCES subjects(id) ON DELETE SET NULL;
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS subject_name VARCHAR(100);
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100);
+ALTER TABLE student_attendance DROP CONSTRAINT IF EXISTS unique_student_class_date;
 
 -- 8. LEAVE REQUESTS TABLE (Staff Leave Applications)
 CREATE TABLE IF NOT EXISTS leave_requests (
@@ -146,8 +166,10 @@ CREATE INDEX IF NOT EXISTS idx_attendance_emp_date ON attendance(employee_id, da
 CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(status);
 CREATE INDEX IF NOT EXISTS idx_employees_dept ON employees(department_id);
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_class ON subjects(class_id);
 CREATE INDEX IF NOT EXISTS idx_student_att_date ON student_attendance(date);
-CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, date);
+CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, subject_id, date);
+CREATE INDEX IF NOT EXISTS idx_student_att_subject ON student_attendance(subject_id);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_emp ON leave_requests(employee_id);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_status ON leave_requests(status);
 
@@ -157,6 +179,7 @@ ALTER TABLE shifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
@@ -172,6 +195,8 @@ CREATE POLICY "Allow anon read attendance" ON attendance FOR SELECT USING (true)
 CREATE POLICY "Allow anon write attendance" ON attendance FOR ALL USING (true);
 CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
 CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
+CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
 CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
 CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
 CREATE POLICY "Allow anon read student_attendance" ON student_attendance FOR SELECT USING (true);
@@ -186,7 +211,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE attendance;
 ALTER PUBLICATION supabase_realtime ADD TABLE student_attendance;
 ALTER PUBLICATION supabase_realtime ADD TABLE leave_requests;
 ALTER PUBLICATION supabase_realtime ADD TABLE employees;
-ALTER PUBLICATION supabase_realtime ADD TABLE students;`,
+ALTER PUBLICATION supabase_realtime ADD TABLE students;
+ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`,
 
     staff: `-- ==============================================================================
 -- Attendance Management System - Schema for "Only Staff Attendance"
@@ -332,7 +358,18 @@ CREATE TABLE IF NOT EXISTS classes (
     CONSTRAINT unique_class_section UNIQUE (name, section)
 );
 
--- 2. STUDENTS TABLE
+-- 2. SUBJECTS / COURSES TABLE (Academic Subjects & Courses taught by Teachers)
+CREATE TABLE IF NOT EXISTS subjects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(50),
+    teacher_name VARCHAR(100),
+    class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 3. STUDENTS TABLE
 CREATE TABLE IF NOT EXISTS students (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     roll_number VARCHAR(50) NOT NULL UNIQUE,
@@ -346,18 +383,27 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 3. STUDENT ATTENDANCE TABLE (Classroom Roll-Call Attendance)
+-- 4. STUDENT ATTENDANCE TABLE (Subject-Wise Classroom Attendance by Different Teachers)
 CREATE TABLE IF NOT EXISTS student_attendance (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     class_id UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
+    subject_name VARCHAR(100),
+    teacher_name VARCHAR(100),
     date DATE NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'absent', 'late', 'excused')),
     remarks TEXT,
     marked_by VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
-    CONSTRAINT unique_student_class_date UNIQUE (student_id, class_id, date)
+    CONSTRAINT unique_student_class_subject_date UNIQUE (student_id, class_id, subject_id, date)
 );
+
+-- Migration helpers for existing databases
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS subject_id UUID REFERENCES subjects(id) ON DELETE SET NULL;
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS subject_name VARCHAR(100);
+ALTER TABLE student_attendance ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(100);
+ALTER TABLE student_attendance DROP CONSTRAINT IF EXISTS unique_student_class_date;
 
 -- 4. ORGANIZATION / SCHOOL SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
@@ -373,27 +419,37 @@ CREATE TABLE IF NOT EXISTS organization_settings (
 
 -- INDEXES FOR PERFORMANCE
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_class ON subjects(class_id);
 CREATE INDEX IF NOT EXISTS idx_student_att_date ON student_attendance(date);
-CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, date);
+CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, subject_id, date);
+CREATE INDEX IF NOT EXISTS idx_student_att_subject ON student_attendance(subject_id);
 
 -- ROW LEVEL SECURITY (RLS) POLICIES
 ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_settings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
 CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
+
+CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
+
 CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
 CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
+
 CREATE POLICY "Allow anon read student_attendance" ON student_attendance FOR SELECT USING (true);
 CREATE POLICY "Allow anon write student_attendance" ON student_attendance FOR ALL USING (true);
+
 CREATE POLICY "Allow anon read settings" ON organization_settings FOR SELECT USING (true);
 CREATE POLICY "Allow anon write settings" ON organization_settings FOR ALL USING (true);
 
--- Realtime
+-- Enable Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE student_attendance;
-ALTER PUBLICATION supabase_realtime ADD TABLE students;`
+ALTER PUBLICATION supabase_realtime ADD TABLE students;
+ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
   },
 
   init() {

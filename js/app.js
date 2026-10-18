@@ -126,6 +126,7 @@ const App = {
     } else if (viewName === "students") {
       StudentModule.renderStudentDirectory();
       StudentModule.renderClassesList();
+      StudentModule.renderSubjectsList();
     } else if (viewName === "leaves") {
       LeaveModule.loadLeaves();
     } else if (viewName === "reports") {

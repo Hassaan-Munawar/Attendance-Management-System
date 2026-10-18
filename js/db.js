@@ -432,6 +432,75 @@ const DB = {
   },
 
   // ==========================================
+  // SUBJECTS / COURSES (FOR TEACHERS)
+  // ==========================================
+  async getSubjects(classId = null) {
+    if (!CONFIG.client) return [];
+    try {
+      let query = CONFIG.client
+        .from("subjects")
+        .select("*, classes(name, section)")
+        .order("name", { ascending: true });
+
+      if (classId && classId !== "all") {
+        query = query.or(`class_id.eq.${classId},class_id.is.null`);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        console.warn("Supabase getSubjects warning:", error.message);
+        return [];
+      }
+      return data || [];
+    } catch (e) {
+      console.warn("Failed to fetch subjects:", e);
+      return [];
+    }
+  },
+
+  async addSubject(subjectData) {
+    this.checkClient();
+    const supaData = { ...subjectData };
+    delete supaData.id;
+    if (!supaData.class_id) supaData.class_id = null;
+
+    const { data, error } = await CONFIG.client
+      .from("subjects")
+      .insert([supaData])
+      .select("*, classes(name, section)");
+
+    if (error) throw new Error(error.message);
+    return data && data[0] ? data[0] : null;
+  },
+
+  async updateSubject(id, updates) {
+    this.checkClient();
+    const supaData = { ...updates };
+    delete supaData.id;
+    if (!supaData.class_id) supaData.class_id = null;
+
+    const { data, error } = await CONFIG.client
+      .from("subjects")
+      .update(supaData)
+      .eq("id", id)
+      .select("*, classes(name, section)");
+
+    if (error) throw new Error(error.message);
+    return data && data[0] ? data[0] : null;
+  },
+
+  async deleteSubject(id) {
+    this.checkClient();
+    const { error } = await CONFIG.client
+      .from("subjects")
+      .delete()
+      .eq("id", id);
+
+    if (error) throw new Error(error.message);
+    return true;
+  },
+
+  // ==========================================
   // STUDENTS DIRECTORY
   // ==========================================
   async getStudents(classId = null) {
@@ -506,24 +575,37 @@ const DB = {
   },
 
   // ==========================================
-  // STUDENT ATTENDANCE (TEACHER ROLL-CALL)
+  // STUDENT ATTENDANCE (TEACHER ROLL-CALL - SUBJECT WISE)
   // ==========================================
-  async getStudentAttendance(classId, date) {
+  async getStudentAttendance(classId, date, subjectId = null) {
     if (!CONFIG.client) return [];
     try {
       let query = CONFIG.client
         .from("student_attendance")
-        .select("*, students(*)")
+        .select("*, students(*), subjects(*)")
         .eq("date", date);
 
       if (classId) {
         query = query.eq("class_id", classId);
       }
+      if (subjectId) {
+        query = query.eq("subject_id", subjectId);
+      }
 
       const { data, error } = await query;
       if (error) {
-        console.error("Supabase getStudentAttendance error:", error.message);
-        return [];
+        // Fallback without subjects join if subject_id column / relation doesn't exist yet
+        let fallbackQuery = CONFIG.client
+          .from("student_attendance")
+          .select("*, students(*)")
+          .eq("date", date);
+        if (classId) fallbackQuery = fallbackQuery.eq("class_id", classId);
+        const { data: fbData, error: fbError } = await fallbackQuery;
+        if (fbError) {
+          console.error("Supabase getStudentAttendance error:", fbError.message);
+          return [];
+        }
+        return fbData || [];
       }
       return data || [];
     } catch (e) {
@@ -533,7 +615,7 @@ const DB = {
   },
 
   /**
-   * Save / Upsert Classroom Attendance Records in Batch
+   * Save / Upsert Classroom Attendance Records in Batch (Subject Wise)
    */
   async saveClassAttendance(attendanceList) {
     this.checkClient();
@@ -541,13 +623,32 @@ const DB = {
       return { success: true, count: 0 };
     }
 
-    const { data, error } = await CONFIG.client
-      .from("student_attendance")
-      .upsert(attendanceList, { onConflict: "student_id,class_id,date" })
-      .select();
+    const hasSubject = attendanceList.some(r => r.subject_id);
+    const primaryConflict = hasSubject ? "student_id,class_id,subject_id,date" : "student_id,class_id,date";
 
-    if (error) throw new Error(error.message);
-    return { success: true, count: data ? data.length : attendanceList.length };
+    try {
+      const { data, error } = await CONFIG.client
+        .from("student_attendance")
+        .upsert(attendanceList, { onConflict: primaryConflict })
+        .select();
+
+      if (error) {
+        // Fallback if schema doesn't have the new composite constraint yet
+        console.warn("Primary upsert conflict target failed, attempting fallback:", error.message);
+        const fallbackConflict = hasSubject ? "student_id,class_id,date" : "student_id,class_id,subject_id,date";
+        const { data: fbData, error: fbErr } = await CONFIG.client
+          .from("student_attendance")
+          .upsert(attendanceList, { onConflict: fallbackConflict })
+          .select();
+
+        if (fbErr) throw new Error(fbErr.message);
+        return { success: true, count: fbData ? fbData.length : attendanceList.length };
+      }
+
+      return { success: true, count: data ? data.length : attendanceList.length };
+    } catch (err) {
+      throw new Error(err.message);
+    }
   },
 
   async getStudentAttendanceReport(filters = {}) {
@@ -555,11 +656,14 @@ const DB = {
     try {
       let query = CONFIG.client
         .from("student_attendance")
-        .select("*, students(*), classes(*)")
+        .select("*, students(*), classes(*), subjects(*)")
         .order("date", { ascending: false });
 
       if (filters.classId && filters.classId !== "all") {
         query = query.eq("class_id", filters.classId);
+      }
+      if (filters.subjectId && filters.subjectId !== "all") {
+        query = query.eq("subject_id", filters.subjectId);
       }
       if (filters.startDate) {
         query = query.gte("date", filters.startDate);
@@ -570,8 +674,24 @@ const DB = {
 
       const { data, error } = await query;
       if (error) {
-        console.error("Supabase getStudentAttendanceReport error:", error.message);
-        return [];
+        // Fallback query if subjects join is not available
+        let fallbackQuery = CONFIG.client
+          .from("student_attendance")
+          .select("*, students(*), classes(*)")
+          .order("date", { ascending: false });
+
+        if (filters.classId && filters.classId !== "all") {
+          fallbackQuery = fallbackQuery.eq("class_id", filters.classId);
+        }
+        if (filters.startDate) fallbackQuery = fallbackQuery.gte("date", filters.startDate);
+        if (filters.endDate) fallbackQuery = fallbackQuery.lte("date", filters.endDate);
+
+        const { data: fbData, error: fbErr } = await fallbackQuery;
+        if (fbErr) {
+          console.error("Supabase getStudentAttendanceReport fallback error:", fbErr.message);
+          return [];
+        }
+        return fbData || [];
       }
       return data || [];
     } catch (e) {

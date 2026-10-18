@@ -5,8 +5,11 @@
 
 const StudentModule = {
   classes: [],
+  subjects: [],
   students: [],
   selectedClassId: "",
+  selectedSubjectId: "",
+  selectedTeacherName: "",
   selectedDate: new Date().toISOString().split("T")[0],
   currentRosterState: {}, // studentId -> { status: 'present'|'absent'|'late'|'excused', remarks: '' }
 
@@ -29,6 +32,17 @@ const StudentModule = {
     if (classSelect) {
       classSelect.addEventListener("change", (e) => {
         this.selectedClassId = e.target.value;
+        this.populateSubjectDropdowns();
+        this.loadClassroomRoster();
+      });
+    }
+
+    // Classroom Roll Call Subject Selector
+    const subjectSelect = document.getElementById("classroom-subject-select");
+    if (subjectSelect) {
+      subjectSelect.addEventListener("change", (e) => {
+        this.selectedSubjectId = e.target.value;
+        this.updateActiveTeacherDisplay();
         this.loadClassroomRoster();
       });
     }
@@ -107,6 +121,12 @@ const StudentModule = {
       classForm.addEventListener("submit", (e) => this.handleClassFormSubmit(e));
     }
 
+    // Subject Form Submit
+    const subjectForm = document.getElementById("subject-form");
+    if (subjectForm) {
+      subjectForm.addEventListener("submit", (e) => this.handleSubjectFormSubmit(e));
+    }
+
     // Export Student Attendance to Excel
     const exportBtn = document.getElementById("btn-export-student-attendance");
     if (exportBtn) {
@@ -123,10 +143,17 @@ const StudentModule = {
     return this.classes;
   },
 
+  async loadSubjects() {
+    this.subjects = await DB.getSubjects();
+    this.populateSubjectDropdowns();
+    return this.subjects;
+  },
+
   populateClassDropdowns() {
     const classSelect = document.getElementById("classroom-class-select");
     const stdClassFilter = document.getElementById("filter-student-class");
     const formClassSelect = document.getElementById("student-form-class");
+    const formSubjectClass = document.getElementById("subject-form-class");
 
     const options = this.classes.map(c => {
       const label = `${c.name}${c.section ? " - " + c.section : ""}${c.room_number ? " (" + c.room_number + ")" : ""}`;
@@ -135,7 +162,7 @@ const StudentModule = {
 
     if (classSelect) {
       if (this.classes.length === 0) {
-        classSelect.innerHTML = `<option value="">No classes found. Click '+ Add Class'</option>`;
+        classSelect.innerHTML = `<option value="">No classes found. Click '+ New Class'</option>`;
       } else {
         classSelect.innerHTML = options;
         if (!this.selectedClassId && this.classes.length > 0) {
@@ -152,6 +179,61 @@ const StudentModule = {
     if (formClassSelect) {
       formClassSelect.innerHTML = `<option value="">-- Select Class --</option>` + options;
     }
+
+    if (formSubjectClass) {
+      formSubjectClass.innerHTML = `<option value="">-- All Classes / General --</option>` + options;
+    }
+  },
+
+  populateSubjectDropdowns() {
+    const subjectSelect = document.getElementById("classroom-subject-select");
+    const reportSubjectFilter = document.getElementById("filter-report-student-subject");
+
+    // Filter subjects applicable to currently selected class (or general subjects)
+    let available = this.subjects;
+    if (this.selectedClassId) {
+      available = this.subjects.filter(s => !s.class_id || s.class_id === this.selectedClassId);
+    }
+
+    if (subjectSelect) {
+      if (available.length === 0) {
+        subjectSelect.innerHTML = `<option value="">No subjects found. Click '+ Subject'</option>`;
+        this.selectedSubjectId = "";
+      } else {
+        subjectSelect.innerHTML = available.map(s => {
+          const teacherTxt = s.teacher_name ? ` • ${s.teacher_name}` : "";
+          const codeTxt = s.code ? ` [${s.code}]` : "";
+          return `<option value="${s.id}">${s.name}${codeTxt}${teacherTxt}</option>`;
+        }).join("");
+
+        const isValid = available.some(s => s.id === this.selectedSubjectId);
+        if (!isValid) {
+          this.selectedSubjectId = available[0].id;
+        }
+        subjectSelect.value = this.selectedSubjectId;
+      }
+    }
+
+    if (reportSubjectFilter) {
+      const opts = this.subjects.map(s => `<option value="${s.id}">${s.name} (${s.teacher_name || "General"})</option>`).join("");
+      reportSubjectFilter.innerHTML = `<option value="all">All Subjects / Courses</option>` + opts;
+    }
+
+    this.updateActiveTeacherDisplay();
+  },
+
+  updateActiveTeacherDisplay() {
+    const teacherNameEl = document.getElementById("classroom-teacher-name");
+    const summarySubjectTag = document.getElementById("classroom-summary-subject-tag");
+    const summaryTeacherTag = document.getElementById("classroom-summary-teacher-tag");
+
+    const curSub = this.subjects.find(s => s.id === this.selectedSubjectId);
+    const teacher = curSub?.teacher_name || "Unassigned";
+    const subName = curSub?.name || "General";
+
+    if (teacherNameEl) teacherNameEl.textContent = teacher;
+    if (summarySubjectTag) summarySubjectTag.textContent = `Subject: ${subName}`;
+    if (summaryTeacherTag) summaryTeacherTag.textContent = `Teacher: ${teacher}`;
   },
 
   async loadStudents() {
@@ -161,10 +243,12 @@ const StudentModule = {
 
   async refreshData() {
     await this.loadClasses();
+    await this.loadSubjects();
     await this.loadStudents();
     await this.loadClassroomRoster();
     this.renderStudentDirectory();
     this.renderClassesList();
+    this.renderSubjectsList();
   },
 
   // ==========================================
@@ -201,8 +285,12 @@ const StudentModule = {
     if (emptyState) emptyState.classList.add("hidden");
     if (summaryBar) summaryBar.classList.remove("hidden");
 
-    // Fetch existing attendance records from Supabase for this class & date
-    const existingRecords = await DB.getStudentAttendance(this.selectedClassId, this.selectedDate);
+    // Fetch existing attendance records from Supabase for this class, date & subject
+    const existingRecords = await DB.getStudentAttendance(
+      this.selectedClassId,
+      this.selectedDate,
+      this.selectedSubjectId || null
+    );
     const existingMap = {};
     existingRecords.forEach(r => {
       existingMap[r.student_id] = r;
@@ -344,6 +432,8 @@ const StudentModule = {
     if (absentEl) absentEl.textContent = absent;
     if (lateEl) lateEl.textContent = late;
     if (rateEl) rateEl.textContent = `${rate}%`;
+
+    this.updateActiveTeacherDisplay();
   },
 
   async saveClassroomAttendance() {
@@ -357,20 +447,27 @@ const StudentModule = {
       return;
     }
 
+    const curSubject = this.subjects.find(s => s.id === this.selectedSubjectId);
+    const subjectName = curSubject ? curSubject.name : "General";
+    const teacherName = curSubject?.teacher_name || "Class Teacher";
+
     const saveBtn = document.getElementById("btn-save-class-attendance");
     if (saveBtn) {
       saveBtn.disabled = true;
-      saveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Saving to Supabase...`;
+      saveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Saving ${subjectName}...`;
     }
 
     try {
       const recordsToUpsert = Object.entries(this.currentRosterState).map(([studentId, data]) => ({
         student_id: studentId,
         class_id: this.selectedClassId,
+        subject_id: this.selectedSubjectId || null,
+        subject_name: subjectName,
+        teacher_name: teacherName,
         date: this.selectedDate,
         status: data.status,
         remarks: data.remarks || null,
-        marked_by: "Teacher"
+        marked_by: teacherName
       }));
 
       await DB.saveClassAttendance(recordsToUpsert);
@@ -382,9 +479,12 @@ const StudentModule = {
 
       Swal.fire({
         icon: "success",
-        title: "Class Attendance Saved!",
-        text: `Successfully recorded attendance for ${recordsToUpsert.length} students on ${this.selectedDate}.`,
-        timer: 2000,
+        title: `${subjectName} Attendance Saved!`,
+        html: `<div class="text-xs space-y-1">
+          <p>Recorded attendance for <b>${recordsToUpsert.length}</b> students on <b>${this.selectedDate}</b>.</p>
+          <p class="text-indigo-400">Teacher: <b>${teacherName}</b></p>
+        </div>`,
+        timer: 2500,
         showConfirmButton: false
       });
     } catch (err) {
@@ -393,7 +493,7 @@ const StudentModule = {
     } finally {
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Save Attendance`;
+        saveBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Save Subject Attendance`;
       }
     }
   },
@@ -707,6 +807,202 @@ const StudentModule = {
   },
 
   // ==========================================
+  // SUBJECTS & COURSES MANAGEMENT
+  // ==========================================
+  openAddSubjectModal(preselectedClassId = null) {
+    this.populateClassDropdowns();
+    const modal = document.getElementById("subject-modal");
+    const form = document.getElementById("subject-form");
+    const title = document.getElementById("subject-modal-title");
+    const idInput = document.getElementById("subject-form-id");
+
+    if (form) form.reset();
+    if (idInput) idInput.value = "";
+    if (title) title.textContent = "Create Subject / Course";
+
+    const classSelect = document.getElementById("subject-form-class");
+    if (classSelect) {
+      classSelect.value = preselectedClassId || this.selectedClassId || "";
+    }
+
+    if (modal) modal.classList.remove("hidden");
+  },
+
+  openEditSubjectModal(id) {
+    const sub = this.subjects.find(s => s.id === id);
+    if (!sub) return;
+
+    this.populateClassDropdowns();
+    const modal = document.getElementById("subject-modal");
+    const title = document.getElementById("subject-modal-title");
+    const idInput = document.getElementById("subject-form-id");
+
+    if (idInput) idInput.value = sub.id;
+    if (title) title.textContent = "Edit Subject / Course";
+
+    document.getElementById("subject-form-name").value = sub.name || "";
+    document.getElementById("subject-form-code").value = sub.code || "";
+    document.getElementById("subject-form-teacher").value = sub.teacher_name || "";
+    document.getElementById("subject-form-class").value = sub.class_id || "";
+    document.getElementById("subject-form-desc").value = sub.description || "";
+
+    if (modal) modal.classList.remove("hidden");
+  },
+
+  closeSubjectModal() {
+    const modal = document.getElementById("subject-modal");
+    if (modal) modal.classList.add("hidden");
+  },
+
+  async handleSubjectFormSubmit(e) {
+    e.preventDefault();
+    if (!CONFIG.isConfigured()) {
+      Swal.fire({ icon: "warning", title: "Supabase Disconnected", text: "Please connect your Supabase database in Settings." });
+      return;
+    }
+
+    const editId = document.getElementById("subject-form-id")?.value;
+    const subjectData = {
+      name: document.getElementById("subject-form-name").value.trim(),
+      code: document.getElementById("subject-form-code").value.trim() || null,
+      teacher_name: document.getElementById("subject-form-teacher").value.trim(),
+      class_id: document.getElementById("subject-form-class").value || null,
+      description: document.getElementById("subject-form-desc").value.trim() || null
+    };
+
+    if (!subjectData.name || !subjectData.teacher_name) {
+      Swal.fire({ icon: "warning", title: "Required Fields", text: "Please provide both Subject Name and Teacher In-Charge." });
+      return;
+    }
+
+    try {
+      if (editId) {
+        await DB.updateSubject(editId, subjectData);
+        Swal.fire({ icon: "success", title: "Subject Updated!", text: `${subjectData.name} has been updated.`, timer: 1500, showConfirmButton: false });
+      } else {
+        const newSub = await DB.addSubject(subjectData);
+        Swal.fire({ icon: "success", title: "Subject Created!", text: `${subjectData.name} taught by ${subjectData.teacher_name} added.`, timer: 1500, showConfirmButton: false });
+        if (newSub) this.selectedSubjectId = newSub.id;
+      }
+
+      CONFIG.playSound("success");
+      this.closeSubjectModal();
+      await this.loadSubjects();
+      this.renderSubjectsList();
+      this.loadClassroomRoster();
+    } catch (err) {
+      CONFIG.playSound("error");
+      Swal.fire({ icon: "error", title: "Save Failed", text: err.message });
+    }
+  },
+
+  async deleteSubject(id, name) {
+    const confirm = await Swal.fire({
+      title: `Delete ${name}?`,
+      text: "This subject and its roll-call records will be permanently removed.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Yes, Delete",
+      confirmButtonColor: "#ef4444"
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    try {
+      await DB.deleteSubject(id);
+      CONFIG.playSound("success");
+      Swal.fire({ icon: "success", title: "Subject Removed", text: `${name} was deleted.`, timer: 1500, showConfirmButton: false });
+      if (this.selectedSubjectId === id) {
+        this.selectedSubjectId = "";
+      }
+      await this.loadSubjects();
+      this.renderSubjectsList();
+      this.loadClassroomRoster();
+    } catch (err) {
+      CONFIG.playSound("error");
+      Swal.fire({ icon: "error", title: "Delete Failed", text: err.message });
+    }
+  },
+
+  renderSubjectsList() {
+    const container = document.getElementById("subjects-list-container");
+    if (!container) return;
+
+    if (this.subjects.length === 0) {
+      container.innerHTML = `
+        <div class="col-span-full p-6 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/30">
+          <i class="fa-solid fa-book-open text-2xl text-slate-600 mb-2 block"></i>
+          <p class="text-xs text-slate-400">No subjects or courses created yet.</p>
+          <button onclick="StudentModule.openAddSubjectModal()" class="mt-2 text-xs text-indigo-400 hover:text-indigo-300 font-semibold underline">
+            + Create First Subject / Course
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = this.subjects.map(s => {
+      const clsName = s.classes ? `${s.classes.name}${s.classes.section ? " (" + s.classes.section + ")" : ""}` : "All Classes (General)";
+      return `
+        <div class="glass-panel p-4 rounded-2xl border border-slate-800 hover:border-slate-700 transition flex flex-col justify-between gap-3 bg-slate-900/40">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-white">${s.name}</h4>
+                ${s.code ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30 inline-block mt-1">${s.code}</span>` : ""}
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="StudentModule.openEditSubjectModal('${s.id}')" class="p-1.5 text-slate-400 hover:text-white transition" title="Edit Subject">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button onclick="StudentModule.deleteSubject('${s.id}', '${s.name.replace(/'/g, "\\'")}')" class="p-1.5 text-slate-400 hover:text-rose-400 transition" title="Delete Subject">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-slate-800/80 space-y-1.5 text-xs">
+              <div class="flex items-center gap-2 text-slate-300">
+                <i class="fa-solid fa-chalkboard-user text-indigo-400 w-4 text-center"></i>
+                <span>Teacher: <strong class="text-white">${s.teacher_name || "Unassigned"}</strong></span>
+              </div>
+              <div class="flex items-center gap-2 text-slate-400 text-[11px]">
+                <i class="fa-solid fa-school text-slate-500 w-4 text-center"></i>
+                <span>Class: ${clsName}</span>
+              </div>
+              ${s.description ? `<p class="text-[11px] text-slate-500 italic mt-1 line-clamp-1">${s.description}</p>` : ""}
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/60 flex items-center justify-between">
+            <button onclick="StudentModule.selectSubjectForRollCall('${s.id}', '${s.class_id || ""}')"
+                    class="w-full py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 transition flex items-center justify-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-clipboard-user text-[11px]"></i> <span>Take Attendance</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  },
+
+  selectSubjectForRollCall(subjectId, classId) {
+    if (classId) {
+      this.selectedClassId = classId;
+      const classSelect = document.getElementById("classroom-class-select");
+      if (classSelect) classSelect.value = classId;
+    }
+    this.selectedSubjectId = subjectId;
+    this.populateSubjectDropdowns();
+    const subSelect = document.getElementById("classroom-subject-select");
+    if (subSelect) subSelect.value = subjectId;
+
+    if (window.App) {
+      App.switchView("classroom");
+    }
+    this.loadClassroomRoster();
+  },
+
+  // ==========================================
   // EXCEL EXPORT
   // ==========================================
   async exportStudentAttendanceExcel() {
@@ -717,7 +1013,8 @@ const StudentModule = {
 
     try {
       const records = await DB.getStudentAttendanceReport({
-        classId: this.selectedClassId || "all"
+        classId: this.selectedClassId || "all",
+        subjectId: this.selectedSubjectId || "all"
       });
 
       if (!records || records.length === 0) {
@@ -730,15 +1027,18 @@ const StudentModule = {
         "Roll Number": r.students?.roll_number || "",
         "Student Name": r.students ? `${r.students.first_name} ${r.students.last_name}` : "",
         "Class": r.classes ? `${r.classes.name}${r.classes.section ? " - " + r.classes.section : ""}` : "",
+        "Subject / Course": r.subjects?.name || r.subject_name || "General",
+        "Teacher / Instructor": r.subjects?.teacher_name || r.teacher_name || r.marked_by || "Teacher",
         Status: (r.status || "").toUpperCase(),
-        Remarks: r.remarks || "",
-        "Marked By": r.marked_by || "Teacher"
+        Remarks: r.remarks || ""
       }));
 
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Student Attendance");
-      const filename = `Student_Attendance_${this.selectedDate}.xlsx`;
+      const curSub = this.subjects.find(s => s.id === this.selectedSubjectId);
+      const subTag = curSub ? `_${curSub.name}` : "";
+      const filename = `Student_Attendance${subTag}_${this.selectedDate}.xlsx`;
       XLSX.writeFile(wb, filename);
 
       CONFIG.playSound("success");

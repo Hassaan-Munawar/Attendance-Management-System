@@ -746,6 +746,16 @@
           </div>
         </div>
 
+        <!-- Mode Switcher (Visible when Purpose is "both") -->
+        <div id="report-type-switcher" class="flex items-center gap-2 border-b border-slate-800 pb-3 hidden">
+          <button id="btn-report-type-staff" class="report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-indigo-400 border-indigo-500 bg-slate-800/80">
+            <i class="fa-solid fa-users-gear mr-1"></i> Staff Timesheet
+          </button>
+          <button id="btn-report-type-students" class="report-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition text-slate-400 border-transparent hover:text-slate-200">
+            <i class="fa-solid fa-graduation-cap mr-1"></i> Student Attendance
+          </button>
+        </div>
+
         <!-- Month & Year Selector -->
         <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center gap-3 sm:gap-4">
           <div class="flex items-center gap-2">
@@ -755,6 +765,22 @@
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold uppercase text-slate-400">Year:</span>
             <select id="report-year-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none"></select>
+          </div>
+
+          <!-- Student-specific filters: Class & Subject -->
+          <div id="report-student-filters" class="flex flex-wrap items-center gap-3 sm:gap-4 hidden">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase text-slate-400">Class:</span>
+              <select id="report-student-class-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                <option value="all">All Classes</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase text-slate-400">Subject:</span>
+              <select id="report-student-subject-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                <option value="all">All Subjects (Combined)</option>
+              </select>
+            </div>
           </div>
 
           <!-- Color Legend -->
@@ -793,7 +819,11 @@
             </h2>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">Record and manage daily student attendance for your classes</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="StudentModule.openAddSubjectModal()"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-violet-600/20 hover:bg-violet-600 text-violet-300 hover:text-white border border-violet-500/30 transition flex items-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-book-open"></i> <span>+ New Subject</span>
+            </button>
             <button onclick="StudentModule.openAddClassModal()"
                     class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5 active:scale-95">
               <i class="fa-solid fa-plus text-indigo-400"></i> <span>New Class</span>
@@ -805,16 +835,29 @@
           </div>
         </div>
 
-        <!-- Controls Toolbar: Class Selection, Date, and Batch Operations -->
+        <!-- Controls Toolbar: Class Selection, Subject & Teacher, Date, and Batch Operations -->
         <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <!-- Class Selector -->
+            <!-- 1. Class Selector -->
             <div>
               <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Classroom / Grade *</label>
               <select id="classroom-class-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
             </div>
 
-            <!-- Date Picker with Prev / Next -->
+            <!-- 2. Subject / Course Selector (with Quick + and Teacher In-Charge display) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-bold uppercase text-slate-400">Subject / Course *</label>
+                <button type="button" onclick="StudentModule.openAddSubjectModal()" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">+ Subject</button>
+              </div>
+              <select id="classroom-subject-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
+              <div class="flex items-center gap-1.5 text-[11px] text-slate-400 mt-1 truncate">
+                <i class="fa-solid fa-chalkboard-user text-indigo-400 flex-shrink-0"></i>
+                <span class="truncate">Teacher: <strong id="classroom-teacher-name" class="text-indigo-300 font-semibold">Not Assigned</strong></span>
+              </div>
+            </div>
+
+            <!-- 3. Attendance Date with Prev / Next -->
             <div>
               <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Attendance Date *</label>
               <div class="flex items-center gap-1.5">
@@ -828,44 +871,63 @@
               </div>
             </div>
 
-            <!-- Quick Batch Mark Buttons -->
-            <div class="sm:col-span-2 flex flex-wrap items-end gap-2 pt-1 sm:pt-0">
-              <button type="button" id="btn-mark-all-present"
-                      class="flex-1 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition flex items-center justify-center gap-1.5 active:scale-95">
-                <i class="fa-solid fa-check-double text-xs"></i> Mark All Present
-              </button>
-              <button type="button" id="btn-mark-all-absent"
-                      class="flex-1 px-3 py-2.5 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition flex items-center justify-center gap-1.5 active:scale-95">
-                <i class="fa-solid fa-user-xmark text-xs"></i> Mark All Absent
-              </button>
+            <!-- 4. Quick Batch Mark & Save Buttons -->
+            <div class="flex flex-wrap items-end gap-2 pt-1 sm:pt-0">
+              <div class="flex items-center gap-1.5 w-full">
+                <button type="button" id="btn-mark-all-present"
+                        class="flex-1 py-2 px-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition flex items-center justify-center gap-1 active:scale-95">
+                  <i class="fa-solid fa-check text-xs"></i> All Present
+                </button>
+                <button type="button" id="btn-mark-all-absent"
+                        class="flex-1 py-2 px-2 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition flex items-center justify-center gap-1 active:scale-95">
+                  <i class="fa-solid fa-xmark text-xs"></i> All Absent
+                </button>
+              </div>
               <button type="button" id="btn-save-class-attendance"
-                      class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 active:scale-95">
-                <i class="fa-solid fa-cloud-arrow-up text-sm"></i> Save Attendance
+                      class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 active:scale-95">
+                <i class="fa-solid fa-cloud-arrow-up text-sm"></i> Save Subject Attendance
               </button>
             </div>
           </div>
 
-          <!-- Roll Call Metrics Live Bar -->
-          <div id="classroom-summary-bar" class="pt-3 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-            <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
-              <span class="text-[10px] uppercase font-bold text-slate-400">Enrolled</span>
-              <p id="classroom-stat-total" class="text-base sm:text-lg font-extrabold text-white">0</p>
+          <!-- Roll Call Metrics Live Bar with Subject Context -->
+          <div id="classroom-summary-bar" class="pt-3 border-t border-slate-800/80 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400">Taking Attendance For:</span>
+                <span id="classroom-summary-subject-tag" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                  Subject: General
+                </span>
+                <span id="classroom-summary-teacher-tag" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                  Teacher: In-Charge
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> Attendance is saved separately for each subject & teacher session.
+              </div>
             </div>
-            <div class="bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20">
-              <span class="text-[10px] uppercase font-bold text-emerald-400">Present</span>
-              <p id="classroom-stat-present" class="text-base sm:text-lg font-extrabold text-emerald-400">0</p>
-            </div>
-            <div class="bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20">
-              <span class="text-[10px] uppercase font-bold text-rose-400">Absent</span>
-              <p id="classroom-stat-absent" class="text-base sm:text-lg font-extrabold text-rose-400">0</p>
-            </div>
-            <div class="bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
-              <span class="text-[10px] uppercase font-bold text-amber-400">Late</span>
-              <p id="classroom-stat-late" class="text-base sm:text-lg font-extrabold text-amber-400">0</p>
-            </div>
-            <div class="col-span-2 sm:col-span-1 bg-indigo-500/10 p-2.5 rounded-xl border border-indigo-500/20">
-              <span class="text-[10px] uppercase font-bold text-indigo-400">Present Rate</span>
-              <p id="classroom-stat-rate" class="text-base sm:text-lg font-extrabold text-indigo-300">0%</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div class="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+                <span class="text-[10px] uppercase font-bold text-slate-400">Enrolled</span>
+                <p id="classroom-stat-total" class="text-base sm:text-lg font-extrabold text-white">0</p>
+              </div>
+              <div class="bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20">
+                <span class="text-[10px] uppercase font-bold text-emerald-400">Present</span>
+                <p id="classroom-stat-present" class="text-base sm:text-lg font-extrabold text-emerald-400">0</p>
+              </div>
+              <div class="bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20">
+                <span class="text-[10px] uppercase font-bold text-rose-400">Absent</span>
+                <p id="classroom-stat-absent" class="text-base sm:text-lg font-extrabold text-rose-400">0</p>
+              </div>
+              <div class="bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
+                <span class="text-[10px] uppercase font-bold text-amber-400">Late</span>
+                <p id="classroom-stat-late" class="text-base sm:text-lg font-extrabold text-amber-400">0</p>
+              </div>
+              <div class="col-span-2 sm:col-span-1 bg-indigo-500/10 p-2.5 rounded-xl border border-indigo-500/20">
+                <span class="text-[10px] uppercase font-bold text-indigo-400">Present Rate</span>
+                <p id="classroom-stat-rate" class="text-base sm:text-lg font-extrabold text-indigo-300">0%</p>
+              </div>
             </div>
           </div>
         </div>
@@ -896,7 +958,11 @@
             </h2>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">Manage classrooms, student enrollments, and academic rosters</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="StudentModule.openAddSubjectModal()"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-violet-600/20 hover:bg-violet-600 text-violet-300 hover:text-white border border-violet-500/30 transition flex items-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-book-open"></i> <span>+ Add Subject</span>
+            </button>
             <button onclick="StudentModule.openAddClassModal()"
                     class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5 active:scale-95">
               <i class="fa-solid fa-chalkboard text-indigo-400"></i> <span>+ Add Class</span>
@@ -914,9 +980,27 @@
             <h3 class="font-bold text-sm text-white uppercase tracking-wider text-slate-300 flex items-center gap-2">
               <i class="fa-solid fa-school text-indigo-400"></i> Active Classes & Grades
             </h3>
+            <button onclick="StudentModule.openAddClassModal()" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus text-[10px]"></i> New Class
+            </button>
           </div>
           <div id="classes-list-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <!-- Classes dynamically rendered -->
+          </div>
+        </div>
+
+        <!-- Section 2: Registered Subjects & Courses -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm text-white uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-book-open text-violet-400"></i> Subjects & Courses (Teachers In-Charge)
+            </h3>
+            <button onclick="StudentModule.openAddSubjectModal()" class="text-xs text-violet-400 hover:text-violet-300 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus text-[10px]"></i> New Subject
+            </button>
+          </div>
+          <div id="subjects-list-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Subjects dynamically rendered -->
           </div>
         </div>
 
@@ -1233,7 +1317,18 @@ CREATE TABLE IF NOT EXISTS classes (
     CONSTRAINT unique_class_section UNIQUE (name, section)
 );
 
--- 6. STUDENTS TABLE
+-- 6. SUBJECTS / COURSES TABLE (Academic Subjects & Courses taught by Teachers)
+CREATE TABLE IF NOT EXISTS subjects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(50),
+    teacher_name VARCHAR(100),
+    class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 7. STUDENTS TABLE
 CREATE TABLE IF NOT EXISTS students (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     roll_number VARCHAR(50) NOT NULL UNIQUE,
@@ -1247,20 +1342,23 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 7. STUDENT ATTENDANCE TABLE (Classroom Roll-Call Attendance)
+-- 8. STUDENT ATTENDANCE TABLE (Subject-Wise Classroom Attendance by Different Teachers)
 CREATE TABLE IF NOT EXISTS student_attendance (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     class_id UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
+    subject_name VARCHAR(100),
+    teacher_name VARCHAR(100),
     date DATE NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'absent', 'late', 'excused')),
     remarks TEXT,
     marked_by VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
-    CONSTRAINT unique_student_class_date UNIQUE (student_id, class_id, date)
+    CONSTRAINT unique_student_class_subject_date UNIQUE (student_id, class_id, subject_id, date)
 );
 
--- 8. LEAVE REQUESTS TABLE (Staff & Student Leave Requests)
+-- 9. LEAVE REQUESTS TABLE (Staff & Student Leave Requests)
 CREATE TABLE IF NOT EXISTS leave_requests (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
@@ -1275,7 +1373,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 9. ORGANIZATION SETTINGS TABLE
+-- 10. ORGANIZATION SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     company_name VARCHAR(150) DEFAULT 'Apex Academy & Enterprise',
@@ -1293,8 +1391,10 @@ CREATE INDEX IF NOT EXISTS idx_attendance_emp_date ON attendance(employee_id, da
 CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(status);
 CREATE INDEX IF NOT EXISTS idx_employees_dept ON employees(department_id);
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_class ON subjects(class_id);
 CREATE INDEX IF NOT EXISTS idx_student_att_date ON student_attendance(date);
-CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, date);
+CREATE INDEX IF NOT EXISTS idx_student_att_subject ON student_attendance(subject_id);
+CREATE INDEX IF NOT EXISTS idx_student_att_lookup ON student_attendance(class_id, subject_id, date);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_emp ON leave_requests(employee_id);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_status ON leave_requests(status);
 
@@ -1304,6 +1404,7 @@ ALTER TABLE shifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
@@ -1324,6 +1425,9 @@ CREATE POLICY "Allow anon write attendance" ON attendance FOR ALL USING (true);
 CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
 CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
 
+CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
+
 CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
 CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
 
@@ -1341,7 +1445,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE attendance;
 ALTER PUBLICATION supabase_realtime ADD TABLE student_attendance;
 ALTER PUBLICATION supabase_realtime ADD TABLE leave_requests;
 ALTER PUBLICATION supabase_realtime ADD TABLE employees;
-ALTER PUBLICATION supabase_realtime ADD TABLE students;</code></pre>
+ALTER PUBLICATION supabase_realtime ADD TABLE students;
+ALTER PUBLICATION supabase_realtime ADD TABLE subjects;</code></pre>
               </div>
             </div>
           </div>
@@ -1649,6 +1754,56 @@ ALTER PUBLICATION supabase_realtime ADD TABLE students;</code></pre>
         <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
           <button type="button" onclick="StudentModule.closeClassModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition active:scale-95">Cancel</button>
           <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition active:scale-95">Save Class</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       MODAL 5: ADD / EDIT SUBJECT / COURSE
+       ============================================================================== -->
+  <div id="subject-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md my-auto overflow-hidden shadow-2xl animate-in fade-in duration-200">
+      <div class="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800">
+        <h3 id="subject-modal-title" class="font-bold text-sm sm:text-base text-white">Create Subject / Course</h3>
+        <button onclick="StudentModule.closeSubjectModal()" class="text-slate-400 hover:text-white p-2 rounded-lg" aria-label="Close modal">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="subject-form" class="p-4 sm:p-6 space-y-4">
+        <input type="hidden" id="subject-form-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Subject / Course Name *</label>
+            <input type="text" id="subject-form-name" required placeholder="e.g. Mathematics" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Course Code</label>
+            <input type="text" id="subject-form-code" placeholder="e.g. MATH-101" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white font-mono focus:border-indigo-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Teacher / Instructor *</label>
+          <input type="text" id="subject-form-teacher" required placeholder="e.g. Dr. Sarah Jenkins" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
+          <p class="text-[11px] text-slate-500 mt-1">Roll-call for this subject will be linked to this teacher.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Assigned Classroom / Grade</label>
+          <select id="subject-form-class" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Room / Description</label>
+          <input type="text" id="subject-form-desc" placeholder="e.g. Room 204 or Science Lab 1..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+          <button type="button" onclick="StudentModule.closeSubjectModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition active:scale-95">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-600/25 transition active:scale-95">Save Subject</button>
         </div>
       </form>
     </div>

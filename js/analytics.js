@@ -151,6 +151,8 @@ const AnalyticsModule = {
     feed.innerHTML = recent.map(r => {
       const std = r.students || {};
       const cls = r.classes || {};
+      const subName = r.subjects?.name || r.subject_name || "";
+      const teacher = r.subjects?.teacher_name || r.teacher_name || r.marked_by || "";
       const isLate = r.status === "late";
       const isAbsent = r.status === "absent";
       const isExcused = r.status === "excused";
@@ -164,11 +166,14 @@ const AnalyticsModule = {
             </div>
             <div>
               <div class="font-semibold text-slate-200">${std.first_name || 'Student'} ${std.last_name || ''}</div>
-              <div class="text-[10px] text-slate-400">${cls.name || 'Class'} • Roll ${std.roll_number || 'N/A'}</div>
+              <div class="text-[10px] text-slate-400">
+                ${cls.name || 'Class'}${subName ? ' • <span class="text-indigo-400 font-medium">' + subName + '</span>' : ''} • Roll ${std.roll_number || 'N/A'}
+              </div>
             </div>
           </div>
           <div class="text-right">
             <span class="block text-[10px] uppercase font-bold ${statusColor}">${r.status}</span>
+            ${teacher ? `<span class="block text-[9px] text-slate-500">By ${teacher}</span>` : ''}
           </div>
         </div>
       `;
