@@ -399,6 +399,16 @@ ALTER PUBLICATION supabase_realtime ADD TABLE students;`
   init() {
     this.selectedPurpose = CONFIG.getPurpose ? CONFIG.getPurpose() : (localStorage.getItem("ams_system_purpose") || "both");
     this.setupEventListeners();
+
+    // Check query parameters: ?tour=1 or ?login=1
+    const params = new URLSearchParams(window.location.search);
+    const isLogin = params.get("login") === "1" || params.get("login") === "true";
+    if (isLogin) {
+      this.fromQuickLogin = true;
+      this.setStep(4);
+    } else {
+      this.setStep(1);
+    }
   },
 
   setupEventListeners() {
@@ -784,12 +794,16 @@ ALTER PUBLICATION supabase_realtime ADD TABLE students;`
     if (result.success) {
       // 1. Save and apply system purpose
       CONFIG.setPurpose(this.selectedPurpose);
-      App.applySystemPurpose(this.selectedPurpose);
+      if (typeof App !== "undefined" && App.applySystemPurpose) {
+        App.applySystemPurpose(this.selectedPurpose);
+      }
 
-      // 2. Update UI badges & forms
-      App.updateConnectionBadge();
-      App.updateConnectionUI();
-      App.hideSetupNotification();
+      // 2. Update UI badges & forms if in single-page environment
+      if (typeof App !== "undefined") {
+        if (App.updateConnectionBadge) App.updateConnectionBadge();
+        if (App.updateConnectionUI) App.updateConnectionUI();
+        if (App.hideSetupNotification) App.hideSetupNotification();
+      }
 
       // 3. Play success feedback & trigger celebration confetti
       CONFIG.playSound("success");
@@ -797,22 +811,21 @@ ALTER PUBLICATION supabase_realtime ADD TABLE students;`
         window.confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       }
 
-      // 4. Close Onboarding Wizard
+      // 4. Close Onboarding Wizard modal if present
       this.close();
-
-      // 5. Refresh all real-time data from Supabase
-      await App.refreshAllData();
-
-      // 6. Direct user immediately to Dashboard!
-      App.switchView("dashboard");
 
       Swal.fire({
         icon: "success",
         title: "Connected Successfully!",
-        text: `Welcome to Apex Attendance. Your ${this.selectedPurpose === 'staff' ? 'Staff' : this.selectedPurpose === 'students' ? 'Students' : 'Full'} workspace is ready.`,
-        timer: 2300,
+        text: `Welcome to Apex Attendance! Directing to dashboard...`,
+        timer: 1600,
         showConfirmButton: false
       });
+
+      // 5. Direct user immediately to Dashboard!
+      setTimeout(() => {
+        window.location.replace("index.html#dashboard");
+      }, 1200);
     } else {
       CONFIG.playSound("error");
       Swal.fire({

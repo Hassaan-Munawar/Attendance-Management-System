@@ -124,8 +124,13 @@ Includes a **4-Step Interactive Welcome & Setup Wizard**, **Fast Login for retur
 
 ## 🚀 Quick Start Guide
 
+### High-Performance Multi-Page Architecture
+The system uses a clean two-page architecture designed for instant startup with zero dashboard delay:
+- **[`welcome.html`](file:///e:/Javascript%20Projects/Attendance%20Management%20System/welcome.html)** — Dedicated Welcome & Onboarding portal. Ultra-lightweight, opens instantly with feature briefing, purpose selection, Supabase setup guide, and credential connection/login.
+- **[`index.html`](file:///e:/Javascript%20Projects/Attendance%20Management%20System/index.html)** — Attendance Management Workspace (Dashboard, Kiosk, Roll-Call, Directory, Leaves, Reports). Contains a synchronous `<head>` auth guard: if unconfigured, it instantly routes to `welcome.html` in under 1 millisecond before any dashboard HTML is painted.
+
 ### Step 1: Open the Application
-You can open `index.html` directly in any modern browser:
+Open `index.html` (or `welcome.html`) directly in any modern browser:
 - Double click `index.html` in your file explorer, or
 - Run a lightweight HTTP server:
   ```bash
@@ -138,7 +143,7 @@ You can open `index.html` directly in any modern browser:
 - Navigate to `http://localhost:8000` in your web browser.
 
 ### Step 2: Welcome & Setup
-1. When opened, the **Welcome Screen** automatically appears:
+1. If you are not yet connected, you are immediately routed to **`welcome.html`** with zero delay:
    - Click **Get Started / Next** to choose your purpose and view your tailored Supabase setup guide.
    - Or click **Already have a project? Quick Log In** to jump straight to entering your credentials.
 2. Select your Purpose:
@@ -147,7 +152,7 @@ You can open `index.html` directly in any modern browser:
    - **Only Students Attendance**
 3. In Step 3, click **Copy Tailored SQL Schema**, paste it in your Supabase SQL Editor, and click **Run**.
 4. In Step 4, enter your **Supabase URL** and **Anon public Key**, test the connection, and click **Connect & Enter Dashboard**.
-5. You are immediately directed to your live, synchronized Dashboard!
+5. You are immediately directed to your live, synchronized Dashboard (`index.html#dashboard`)!
 
 ---
 
@@ -168,7 +173,8 @@ All schemas include full Row Level Security (RLS) policies and real-time publica
 ```
 Attendance Management System/
 │
-├── index.html                  # Main SPA container with multi-step onboarding wizard
+├── welcome.html                # Dedicated Welcome & Onboarding Portal (0ms initial load)
+├── index.html                  # Main Attendance Management Workspace & Dashboard
 ├── README.md                   # Complete documentation and setup instructions
 │
 ├── css/

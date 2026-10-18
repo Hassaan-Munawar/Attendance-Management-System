@@ -11,53 +11,41 @@ const App = {
 
     // 1. Initialize Configuration & Database (Web Crypto AES-GCM)
     const isConnected = await CONFIG.init();
-    await DB.init();
-
-    // 2. Initialize Onboarding & Welcome Wizard
-    if (window.OnboardingModule) {
-      OnboardingModule.init();
+    if (!isConnected) {
+      console.warn("Supabase credentials not configured. Redirecting to welcome & setup page.");
+      window.location.replace("welcome.html");
+      return;
     }
 
-    // 3. Apply System Purpose (both, staff, or students)
+    await DB.init();
+
+    // 2. Apply System Purpose (both, staff, or students)
     const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
     this.applySystemPurpose(purpose);
 
-    // 4. Setup Top-bar Connection Badge, Dynamic UI Visibility, and Nav
+    // 3. Setup Top-bar Connection Badge, Dynamic UI Visibility, and Nav
     this.updateConnectionBadge();
     this.updateConnectionUI();
     this.setupNavigation();
     this.setupSettingsView();
 
-    // 5. Initialize Child Modules
+    // 4. Initialize Child Modules
     AttendanceModule.init();
     EmployeeModule.init();
     await StudentModule.init();
     LeaveModule.init();
     ReportsModule.init();
 
-    // 6. Check if Supabase credentials are configured
-    if (!isConnected) {
-      console.warn("Supabase credentials not found. Opening welcome & setup wizard.");
-      this.showSetupNotification();
-      if (window.OnboardingModule) {
-        OnboardingModule.open(1);
-      }
+    // 5. Load live Supabase data for staff and students
+    await this.refreshAllData();
+
+    // 6. Route to requested hash or dashboard
+    const hash = window.location.hash.replace("#", "");
+    const validViews = ["dashboard", "kiosk", "attendance", "employees", "classroom", "students", "leaves", "reports", "settings"];
+    if (hash && validViews.includes(hash)) {
+      this.switchView(hash);
     } else {
-      if (window.OnboardingModule) {
-        OnboardingModule.close();
-      }
-
-      // Load live Supabase data for staff and students
-      await this.refreshAllData();
-
-      // Route to requested hash or dashboard
-      const hash = window.location.hash.replace("#", "");
-      const validViews = ["dashboard", "kiosk", "attendance", "employees", "classroom", "students", "leaves", "reports", "settings"];
-      if (hash && validViews.includes(hash)) {
-        this.switchView(hash);
-      } else {
-        this.switchView("dashboard");
-      }
+      this.switchView("dashboard");
     }
 
     console.log("Attendance Management System ready.");
@@ -548,16 +536,19 @@ const App = {
 
         CONFIG.clearCredentials();
         this.updateConnectionBadge();
-        this.updateConnectionUI(); // Re-displays setup form and test/save buttons!
-        this.showSetupNotification();
+        this.updateConnectionUI();
 
-        await this.refreshAllData();
-        Swal.fire({ icon: "info", title: "Disconnected", text: "Supabase credentials cleared.", timer: 1500, showConfirmButton: false });
+        Swal.fire({
+          icon: "info",
+          title: "Disconnected",
+          text: "Supabase credentials cleared. Redirecting to welcome & setup...",
+          timer: 1200,
+          showConfirmButton: false
+        });
 
-        // Launch onboarding wizard to guide reconnect or setup
-        if (window.OnboardingModule) {
-          OnboardingModule.open(1);
-        }
+        setTimeout(() => {
+          window.location.replace("welcome.html");
+        }, 1100);
       });
     }
 
