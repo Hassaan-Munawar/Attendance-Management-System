@@ -853,6 +853,75 @@ const DB = {
 
     if (error) throw new Error(error.message);
     return newSettings;
+  },
+
+  /**
+   * Intelligently auto-detects the system purpose from the connected Supabase database.
+   * 1. Inspects organization_settings.system_type ('students', 'corporate'/'staff', 'academic'/'both')
+   * 2. If indeterminate, introspects table existence (students vs employees)
+   */
+  async detectDatabasePurpose() {
+    if (!CONFIG.client) return null;
+    try {
+      // 1. Check organization_settings table for explicit system_type
+      const { data: settingsData, error: settingsError } = await CONFIG.client
+        .from("organization_settings")
+        .select("system_type")
+        .limit(1);
+
+      if (!settingsError && settingsData && settingsData.length > 0 && settingsData[0].system_type) {
+        const st = String(settingsData[0].system_type).toLowerCase().trim();
+        if (st === "students" || st === "student") return "students";
+        if (st === "corporate" || st === "staff" || st === "employee" || st === "employees") return "staff";
+        if (st === "academic" || st === "both") return "both";
+      }
+
+      // 2. Introspect table existence via safe limit(1) queries
+      const [studentsRes, employeesRes] = await Promise.all([
+        CONFIG.client.from("students").select("id").limit(1),
+        CONFIG.client.from("employees").select("id").limit(1)
+      ]);
+
+      const hasStudents = !studentsRes.error;
+      const hasEmployees = !employeesRes.error;
+
+      if (hasStudents && !hasEmployees) {
+        return "students";
+      }
+      if (hasEmployees && !hasStudents) {
+        return "staff";
+      }
+      if (hasStudents && hasEmployees) {
+        return "both";
+      }
+    } catch (e) {
+      console.warn("Could not auto-detect database purpose:", e);
+    }
+    return null;
+  },
+
+  /**
+   * Syncs the chosen purpose back into organization_settings in Supabase
+   * so other devices/sessions accessing this project will automatically detect it.
+   */
+  async syncDatabasePurpose(purpose) {
+    if (!CONFIG.client || !purpose) return;
+    try {
+      const systemType = purpose === "staff" ? "corporate" : purpose === "students" ? "students" : "academic";
+      const { data: existing } = await CONFIG.client.from("organization_settings").select("id").limit(1);
+      if (existing && existing.length > 0) {
+        await CONFIG.client
+          .from("organization_settings")
+          .update({ system_type: systemType, updated_at: new Date().toISOString() })
+          .eq("id", existing[0].id);
+      } else {
+        await CONFIG.client
+          .from("organization_settings")
+          .insert([{ system_type: systemType, company_name: "My Organization", updated_at: new Date().toISOString() }]);
+      }
+    } catch (e) {
+      console.warn("Could not sync purpose to organization_settings:", e);
+    }
   }
 };
 

@@ -187,7 +187,7 @@ const StudentModule = {
 
   populateSubjectDropdowns() {
     const subjectSelect = document.getElementById("classroom-subject-select");
-    const reportSubjectFilter = document.getElementById("filter-report-student-subject");
+    const reportSubjectFilter = document.getElementById("report-student-subject-select") || document.getElementById("filter-report-student-subject");
 
     // Filter subjects applicable to currently selected class (or general subjects)
     let available = this.subjects;
@@ -477,6 +477,18 @@ const StudentModule = {
         window.confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
       }
 
+      // Immediately synchronize dashboard analytics and reports
+      if (window.AnalyticsModule && AnalyticsModule.renderDashboardKPIs) {
+        AnalyticsModule.renderDashboardKPIs();
+        AnalyticsModule.renderAttendanceTrendsChart();
+        AnalyticsModule.renderDistributionChart();
+        AnalyticsModule.renderDepartmentChart();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.renderMonthlyTimesheet) {
+        ReportsModule.renderMonthlyTimesheet();
+      }
+
       Swal.fire({
         icon: "success",
         title: `${subjectName} Attendance Saved!`,
@@ -653,6 +665,13 @@ const StudentModule = {
       await this.loadStudents();
       this.renderStudentDirectory();
       this.loadClassroomRoster();
+      if (window.AnalyticsModule && AnalyticsModule.populateDashboardSubjectFilter) {
+        AnalyticsModule.populateDashboardSubjectFilter();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.populateStudentFilters) {
+        ReportsModule.populateStudentFilters();
+      }
     } catch (err) {
       CONFIG.playSound("error");
       Swal.fire({ icon: "error", title: "Error Saving Student", text: err.message });
@@ -678,6 +697,13 @@ const StudentModule = {
       await this.loadStudents();
       this.renderStudentDirectory();
       this.loadClassroomRoster();
+      if (window.AnalyticsModule && AnalyticsModule.populateDashboardSubjectFilter) {
+        AnalyticsModule.populateDashboardSubjectFilter();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.populateStudentFilters) {
+        ReportsModule.populateStudentFilters();
+      }
     } catch (err) {
       CONFIG.playSound("error");
       Swal.fire({ icon: "error", title: "Delete Failed", text: err.message });
@@ -777,6 +803,13 @@ const StudentModule = {
       }
       this.renderClassesList();
       this.loadClassroomRoster();
+      if (window.AnalyticsModule && AnalyticsModule.populateDashboardSubjectFilter) {
+        AnalyticsModule.populateDashboardSubjectFilter();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.populateStudentFilters) {
+        ReportsModule.populateStudentFilters();
+      }
     } catch (err) {
       CONFIG.playSound("error");
       Swal.fire({ icon: "error", title: "Error Creating Class", text: err.message });
@@ -890,6 +923,13 @@ const StudentModule = {
       await this.loadSubjects();
       this.renderSubjectsList();
       this.loadClassroomRoster();
+      if (window.AnalyticsModule && AnalyticsModule.populateDashboardSubjectFilter) {
+        AnalyticsModule.populateDashboardSubjectFilter();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.populateStudentFilters) {
+        ReportsModule.populateStudentFilters();
+      }
     } catch (err) {
       CONFIG.playSound("error");
       Swal.fire({ icon: "error", title: "Save Failed", text: err.message });
@@ -918,6 +958,13 @@ const StudentModule = {
       await this.loadSubjects();
       this.renderSubjectsList();
       this.loadClassroomRoster();
+      if (window.AnalyticsModule && AnalyticsModule.populateDashboardSubjectFilter) {
+        AnalyticsModule.populateDashboardSubjectFilter();
+        AnalyticsModule.renderSubjectOverviewCards();
+      }
+      if (window.ReportsModule && ReportsModule.populateStudentFilters) {
+        ReportsModule.populateStudentFilters();
+      }
     } catch (err) {
       CONFIG.playSound("error");
       Swal.fire({ icon: "error", title: "Delete Failed", text: err.message });

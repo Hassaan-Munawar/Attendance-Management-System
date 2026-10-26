@@ -2,18 +2,60 @@
  * Analytics & Data Visualization Module
  * Directly visualizes live Supabase attendance logs with Chart.js
  * Intelligently adapts to purpose: Staff, Students, or Both
+ * Fully supports subject-wise attendance overview for students
  */
 
 const AnalyticsModule = {
   trendChartInstance: null,
   distributionChartInstance: null,
   departmentChartInstance: null,
+  selectedDashboardSubjectId: "all",
+  hasSetupListeners: false,
 
   async initCharts() {
+    this.setupEventListeners();
+    await this.populateDashboardSubjectFilter();
     await this.renderDashboardKPIs();
     await this.renderAttendanceTrendsChart();
     await this.renderDistributionChart();
     await this.renderDepartmentChart();
+    await this.renderSubjectOverviewCards();
+  },
+
+  setupEventListeners() {
+    if (this.hasSetupListeners) return;
+    const filter = document.getElementById("dashboard-student-subject-filter");
+    if (filter) {
+      filter.addEventListener("change", async (e) => {
+        this.selectedDashboardSubjectId = e.target.value;
+        await this.renderDashboardKPIs();
+        await this.renderAttendanceTrendsChart();
+        await this.renderDistributionChart();
+      });
+      this.hasSetupListeners = true;
+    }
+  },
+
+  async populateDashboardSubjectFilter() {
+    const container = document.getElementById("dashboard-student-subject-filter-container");
+    const select = document.getElementById("dashboard-student-subject-filter");
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+
+    if (!select || !container) return;
+
+    if (purpose === "staff") {
+      container.classList.add("hidden");
+      return;
+    }
+
+    container.classList.remove("hidden");
+    const subjects = await DB.getSubjects();
+    let html = `<option value="all" class="bg-slate-950 text-white">All Subjects (Combined)</option>`;
+    html += subjects.map(s => {
+      const teacher = s.teacher_name ? ` - ${s.teacher_name}` : "";
+      return `<option value="${s.id}" class="bg-slate-950 text-white" ${this.selectedDashboardSubjectId === s.id ? 'selected' : ''}>${s.name}${teacher}</option>`;
+    }).join("");
+    select.innerHTML = html;
   },
 
   async renderDashboardKPIs() {
@@ -26,11 +68,16 @@ const AnalyticsModule = {
     const elLeaves = document.getElementById("kpi-leaves-today");
     const elRate = document.getElementById("kpi-attendance-rate");
     const elRateBar = document.getElementById("kpi-attendance-bar");
+    const subtitle = document.getElementById("dashboard-subtitle");
+    const feedTitle = document.getElementById("dashboard-feed-title");
 
     if (purpose === "students") {
       // ------------------------------------------
       // STUDENT ATTENDANCE DASHBOARD METRICS
       // ------------------------------------------
+      if (subtitle) subtitle.textContent = "Live subject-wise student attendance and classroom metrics";
+      if (feedTitle) feedTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>Today's Student Roll-Calls</span>`;
+
       const kpiStaffLabel = elTotalStaff?.closest(".glass-panel")?.querySelector("p");
       if (kpiStaffLabel) kpiStaffLabel.textContent = "Total Students";
       const kpiLeaveLabel = elLeaves?.closest(".glass-panel")?.querySelector("p");
@@ -40,13 +87,21 @@ const AnalyticsModule = {
       const activeStudents = students.filter(s => s.status !== "inactive");
       const totalCount = activeStudents.length;
 
-      const todayRecords = await DB.getStudentAttendanceReport({ startDate: today, endDate: today });
+      const filters = { startDate: today, endDate: today };
+      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
+        filters.subjectId = this.selectedDashboardSubjectId;
+      }
+
+      const todayRecords = await DB.getStudentAttendanceReport(filters);
 
       const presentList = todayRecords.filter(a => a.status === "present" || a.status === "late");
       const lateList = todayRecords.filter(a => a.status === "late");
       const absentList = todayRecords.filter(a => a.status === "absent" || a.status === "excused");
 
-      const rate = totalCount > 0 ? Math.round((presentList.length / totalCount) * 100) : 0;
+      const denominator = this.selectedDashboardSubjectId !== "all" 
+        ? Math.max(todayRecords.length, 1) 
+        : Math.max(totalCount, 1);
+      const rate = todayRecords.length > 0 ? Math.round((presentList.length / denominator) * 100) : 0;
 
       if (elTotalStaff) elTotalStaff.textContent = totalCount;
       if (elPresent) elPresent.textContent = presentList.length;
@@ -62,6 +117,9 @@ const AnalyticsModule = {
     // ------------------------------------------
     // STAFF & ENTERPRISE DASHBOARD METRICS
     // ------------------------------------------
+    if (subtitle) subtitle.textContent = "Live workforce attendance and punctuality metrics";
+    if (feedTitle) feedTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>Today's Clock Activity</span>`;
+
     const kpiStaffLabel = elTotalStaff?.closest(".glass-panel")?.querySelector("p");
     if (kpiStaffLabel) kpiStaffLabel.textContent = "Total Staff";
     const kpiLeaveLabel = elLeaves?.closest(".glass-panel")?.querySelector("p");
@@ -210,7 +268,11 @@ const AnalyticsModule = {
     if (purpose === "students") {
       const startStr = Array.from(daysMap.keys())[0] || today.toISOString().split("T")[0];
       const endStr = today.toISOString().split("T")[0];
-      const records = await DB.getStudentAttendanceReport({ startDate: startStr, endDate: endStr });
+      const filters = { startDate: startStr, endDate: endStr };
+      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
+        filters.subjectId = this.selectedDashboardSubjectId;
+      }
+      const records = await DB.getStudentAttendanceReport(filters);
 
       records.forEach(r => {
         if (daysMap.has(r.date)) {
@@ -316,7 +378,11 @@ const AnalyticsModule = {
     const today = new Date().toISOString().split("T")[0];
 
     if (purpose === "students") {
-      const todayRecords = await DB.getStudentAttendanceReport({ startDate: today, endDate: today });
+      const filters = { startDate: today, endDate: today };
+      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
+        filters.subjectId = this.selectedDashboardSubjectId;
+      }
+      const todayRecords = await DB.getStudentAttendanceReport(filters);
       let present = 0, late = 0, absent = 0, excused = 0;
 
       todayRecords.forEach(r => {
@@ -406,7 +472,7 @@ const AnalyticsModule = {
   },
 
   // ==========================================
-  // DEPARTMENT / CLASS PERFORMANCE (HORIZONTAL BARS)
+  // SUBJECT / DEPARTMENT PERFORMANCE BARS
   // ==========================================
   async renderDepartmentChart() {
     const ctx = document.getElementById("departmentAttendanceChart");
@@ -419,25 +485,79 @@ const AnalyticsModule = {
     const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
 
     if (purpose === "students") {
-      const classes = await DB.getClasses();
+      const titleEl = document.getElementById("overview-breakdown-title");
+      const subEl = document.getElementById("overview-breakdown-sub");
+      if (titleEl) titleEl.textContent = "Subject Attendance Performance Overview";
+      if (subEl) subEl.textContent = "Overall attendance compliance rate grouped by each subject / course";
+
+      const subjects = await DB.getSubjects();
       const allRecords = await DB.getStudentAttendanceReport();
 
-      const classStats = classes.map(cls => {
-        const clsRecords = allRecords.filter(r => r.class_id === cls.id);
-        const total = clsRecords.length;
-        const present = clsRecords.filter(r => r.status === "present" || r.status === "late").length;
+      if (subjects.length === 0) {
+        const classes = await DB.getClasses();
+        const classStats = classes.map(cls => {
+          const clsRecords = allRecords.filter(r => r.class_id === cls.id);
+          const total = clsRecords.length;
+          const present = clsRecords.filter(r => r.status === "present" || r.status === "late").length;
+          const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+          return { name: cls.name + (cls.section ? ` (${cls.section})` : ""), rate };
+        });
+
+        this.departmentChartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: classStats.map(c => c.name),
+            datasets: [{
+              label: "Attendance Rate %",
+              data: classStats.map(c => c.rate),
+              backgroundColor: "#10b981",
+              borderRadius: 6,
+              barPercentage: 0.6
+            }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (item) => ` ${item.raw}% attendance compliance` } }
+            },
+            scales: {
+              x: { min: 0, max: 100, grid: { color: "#1e293b" }, ticks: { color: "#64748b", callback: v => `${v}%` } },
+              y: { grid: { display: false }, ticks: { color: "#94a3b8" } }
+            }
+          }
+        });
+        return;
+      }
+
+      // Group by subject!
+      const subjectStats = subjects.map(sub => {
+        const subRecords = allRecords.filter(r => r.subject_id === sub.id || (r.subject_name && r.subject_name.toLowerCase() === sub.name.toLowerCase()));
+        const total = subRecords.length;
+        const present = subRecords.filter(r => r.status === "present" || r.status === "late").length;
         const rate = total > 0 ? Math.round((present / total) * 100) : 0;
-        return { name: cls.name + (cls.section ? ` (${cls.section})` : ""), rate };
+        const teacherTag = sub.teacher_name ? ` (${sub.teacher_name})` : "";
+        return {
+          id: sub.id,
+          name: `${sub.name}${teacherTag}`,
+          shortName: sub.name,
+          teacher: sub.teacher_name || "Teacher",
+          total,
+          present,
+          rate
+        };
       });
 
       this.departmentChartInstance = new Chart(ctx, {
         type: "bar",
         data: {
-          labels: classStats.map(c => c.name),
+          labels: subjectStats.map(s => s.name),
           datasets: [{
-            label: "Classroom Attendance Rate %",
-            data: classStats.map(c => c.rate),
-            backgroundColor: "#10b981",
+            label: "Subject Attendance Rate %",
+            data: subjectStats.map(s => s.rate),
+            backgroundColor: subjectStats.map(s => s.rate >= 80 ? "#10b981" : s.rate >= 60 ? "#f59e0b" : "#ef4444"),
             borderRadius: 6,
             barPercentage: 0.6
           }]
@@ -450,7 +570,7 @@ const AnalyticsModule = {
             legend: { display: false },
             tooltip: {
               callbacks: {
-                label: (item) => ` ${item.raw}% attendance compliance`
+                label: (item) => ` ${item.raw}% compliance (${subjectStats[item.dataIndex].present}/${subjectStats[item.dataIndex].total} logs)`
               }
             }
           },
@@ -459,11 +579,11 @@ const AnalyticsModule = {
               min: 0,
               max: 100,
               grid: { color: "#1e293b" },
-              ticks: { color: "#64748b", callback: v => `${v}%` }
+              ticks: { color: "#64748b", callback: v => `${v}%`, font: { size: 10 } }
             },
             y: {
               grid: { display: false },
-              ticks: { color: "#94a3b8" }
+              ticks: { color: "#cbd5e1", font: { size: 11, weight: "500" } }
             }
           }
         }
@@ -472,6 +592,11 @@ const AnalyticsModule = {
     }
 
     // Staff or Both
+    const titleEl = document.getElementById("overview-breakdown-title");
+    const subEl = document.getElementById("overview-breakdown-sub");
+    if (titleEl) titleEl.textContent = "Department Compliance Performance";
+    if (subEl) subEl.textContent = "Attendance rate grouped by organizational division";
+
     const depts = await DB.getDepartments();
     const employees = await DB.getEmployees();
     const allAttendance = await DB.getAttendance();
@@ -526,6 +651,135 @@ const AnalyticsModule = {
         }
       }
     });
+  },
+
+  // ==========================================
+  // SUBJECT-WISE ATTENDANCE OVERVIEW CARDS
+  // ==========================================
+  async renderSubjectOverviewCards() {
+    const section = document.getElementById("dashboard-subject-overview-section");
+    const container = document.getElementById("dashboard-subject-cards-container");
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+
+    if (!section || !container) return;
+
+    if (purpose === "staff") {
+      section.classList.add("hidden");
+      return;
+    }
+
+    section.classList.remove("hidden");
+
+    const subjects = await DB.getSubjects();
+    if (subjects.length === 0) {
+      container.innerHTML = `
+        <div class="col-span-full p-6 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/30">
+          <i class="fa-solid fa-book-open text-3xl text-slate-600 mb-2 block"></i>
+          <p class="text-xs text-slate-400">No subjects / courses registered yet.</p>
+          <button onclick="StudentModule.openAddSubjectModal()" class="mt-2 text-xs text-indigo-400 hover:text-indigo-300 font-semibold underline">
+            + Create First Subject
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const allRecords = await DB.getStudentAttendanceReport();
+    const today = new Date().toISOString().split("T")[0];
+
+    container.innerHTML = subjects.map(sub => {
+      const subRecords = allRecords.filter(r => r.subject_id === sub.id || (r.subject_name && r.subject_name.toLowerCase() === sub.name.toLowerCase()));
+      const totalMarks = subRecords.length;
+      const present = subRecords.filter(r => r.status === "present" || r.status === "late").length;
+      const late = subRecords.filter(r => r.status === "late").length;
+      const absent = subRecords.filter(r => r.status === "absent").length;
+      const rate = totalMarks > 0 ? Math.round((present / totalMarks) * 100) : 0;
+
+      // Today's attendance for this subject
+      const todaySubRecords = subRecords.filter(r => r.date === today);
+      const todayCount = todaySubRecords.length;
+      const todayP = todaySubRecords.filter(r => r.status === "present" || r.status === "late").length;
+
+      const rateColor = rate >= 80 ? "text-emerald-400" : rate >= 60 ? "text-amber-400" : "text-rose-400";
+      const barColor = rate >= 80 ? "bg-emerald-500" : rate >= 60 ? "bg-amber-500" : "bg-rose-500";
+      const clsName = sub.classes ? `${sub.classes.name}${sub.classes.section ? " (" + sub.classes.section + ")" : ""}` : "All Classes";
+
+      return `
+        <div class="glass-panel p-4 rounded-2xl border border-slate-800 hover:border-slate-700 transition flex flex-col justify-between gap-3 bg-slate-900/40">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-white">${sub.name}</h4>
+                <div class="flex items-center gap-2 mt-1">
+                  ${sub.code ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">${sub.code}</span>` : ""}
+                  <span class="text-[11px] text-slate-400 flex items-center gap-1">
+                    <i class="fa-solid fa-school text-slate-500 text-[10px]"></i> ${clsName}
+                  </span>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="text-base font-extrabold ${rateColor} font-mono">${rate}%</span>
+                <span class="block text-[9px] uppercase tracking-wider text-slate-500">Compliance</span>
+              </div>
+            </div>
+
+            <!-- Rate Bar -->
+            <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${rate}%"></div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-center text-xs">
+              <div class="bg-slate-950/60 p-1.5 rounded-lg border border-slate-800/60">
+                <span class="block text-[10px] text-slate-400">Present</span>
+                <span class="font-bold text-emerald-400 font-mono">${present}</span>
+              </div>
+              <div class="bg-slate-950/60 p-1.5 rounded-lg border border-slate-800/60">
+                <span class="block text-[10px] text-slate-400">Late</span>
+                <span class="font-bold text-amber-400 font-mono">${late}</span>
+              </div>
+              <div class="bg-slate-950/60 p-1.5 rounded-lg border border-slate-800/60">
+                <span class="block text-[10px] text-slate-400">Absent</span>
+                <span class="font-bold text-rose-400 font-mono">${absent}</span>
+              </div>
+            </div>
+
+            <!-- Teacher Info -->
+            <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+              <span class="flex items-center gap-1.5 truncate">
+                <i class="fa-solid fa-chalkboard-user text-indigo-400"></i>
+                <strong class="text-slate-200 truncate">${sub.teacher_name || "Unassigned"}</strong>
+              </span>
+              <span class="text-[10px] font-mono text-slate-500 flex-shrink-0">
+                ${todayCount > 0 ? `<span class="text-emerald-400">Today: ${todayP}/${todayCount}</span>` : 'No roll-call today'}
+              </span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/60 flex items-center gap-2">
+            <button onclick="StudentModule.selectSubjectForRollCall('${sub.id}', '${sub.class_id || ""}')"
+                    class="flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 transition flex items-center justify-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-clipboard-user text-[11px]"></i> <span>Take Attendance</span>
+            </button>
+            <button onclick="AnalyticsModule.filterDashboardBySubject('${sub.id}')"
+                    class="py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95"
+                    title="Filter dashboard overview by this subject">
+              <i class="fa-solid fa-filter text-[11px]"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  },
+
+  async filterDashboardBySubject(subjectId) {
+    this.selectedDashboardSubjectId = subjectId;
+    const filter = document.getElementById("dashboard-student-subject-filter");
+    if (filter) filter.value = subjectId;
+    await this.renderDashboardKPIs();
+    await this.renderAttendanceTrendsChart();
+    await this.renderDistributionChart();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 };
 

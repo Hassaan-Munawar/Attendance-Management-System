@@ -231,9 +231,19 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Attendance Overview</h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-1">Live workforce attendance and punctuality metrics</p>
+            <p id="dashboard-subtitle" class="text-xs sm:text-sm text-slate-400 mt-1">Live workforce attendance and punctuality metrics</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Subject Filter Dropdown for Students -->
+            <div id="dashboard-student-subject-filter-container" class="hidden flex items-center gap-2 bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-1">
+              <span class="text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-book-open text-indigo-400"></i>
+                <span>Subject:</span>
+              </span>
+              <select id="dashboard-student-subject-filter" class="bg-transparent border-0 text-xs text-white font-medium focus:outline-none cursor-pointer">
+                <option value="all" class="bg-slate-950 text-white">All Subjects (Combined)</option>
+              </select>
+            </div>
             <button id="dashboard-header-btn-1" onclick="App.triggerDashboardAction1()"
                     class="flex-1 sm:flex-none justify-center px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-2 active:scale-95">
               <i class="fa-solid fa-list-check"></i> <span>Daily Logs</span>
@@ -346,14 +356,14 @@
           </div>
         </div>
 
-        <!-- Lower Section: Department Performance + Real-Time Punch Feed -->
+        <!-- Lower Section: Department / Subject Performance + Real-Time Activity Feed -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-          <!-- Department Performance (2 Columns) -->
+          <!-- Department / Subject Performance (2 Columns) -->
           <div class="lg:col-span-2 glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h3 class="font-bold text-sm sm:text-base text-white">Department Compliance Performance</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Attendance rate grouped by organizational division</p>
+                <h3 id="overview-breakdown-title" class="font-bold text-sm sm:text-base text-white">Department Compliance Performance</h3>
+                <p id="overview-breakdown-sub" class="text-xs text-slate-400 mt-0.5">Attendance rate grouped by organizational division</p>
               </div>
             </div>
             <div class="h-52 sm:h-56 w-full">
@@ -361,10 +371,10 @@
             </div>
           </div>
 
-          <!-- Live Punch Activity Feed (1 Column) -->
+          <!-- Live Activity Feed (1 Column) -->
           <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800">
             <div class="flex items-center justify-between mb-3 border-b border-slate-800 pb-3">
-              <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+              <h3 id="dashboard-feed-title" class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                 <span>Today's Clock Activity</span>
               </h3>
@@ -373,6 +383,27 @@
             <div id="dashboard-activity-feed" class="space-y-1 max-h-56 overflow-y-auto">
               <!-- Dynamically populated -->
             </div>
+          </div>
+        </div>
+
+        <!-- Subject Attendance Overview (Dedicated Cards Grid for Students) -->
+        <div id="dashboard-subject-overview-section" class="hidden glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+            <div>
+              <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                <i class="fa-solid fa-book-open-reader text-indigo-400"></i>
+                <span>Subject-Wise Attendance Overview</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Live attendance rates, teacher attribution, and roll-call records per subject / course</p>
+            </div>
+            <button onclick="StudentModule.openAddSubjectModal()"
+                    class="self-start sm:self-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600/20 hover:bg-violet-600 text-violet-300 hover:text-white border border-violet-500/30 transition flex items-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-plus text-[10px]"></i> <span>New Subject</span>
+            </button>
+          </div>
+
+          <div id="dashboard-subject-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <!-- Dynamically populated subject overview cards -->
           </div>
         </div>
       </section>

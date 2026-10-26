@@ -19,8 +19,17 @@ const App = {
 
     await DB.init();
 
-    // 2. Apply System Purpose (both, staff, or students)
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    // 2. Apply and Synchronize System Purpose (Cloud Database Schema Auto-Detection)
+    let purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    try {
+      const detected = await DB.detectDatabasePurpose();
+      if (detected) {
+        purpose = detected;
+        CONFIG.setPurpose(purpose);
+      }
+    } catch (e) {
+      console.warn("Could not auto-detect purpose on startup:", e);
+    }
     this.applySystemPurpose(purpose);
 
     // 3. Setup Top-bar Connection Badge, Dynamic UI Visibility, and Nav
@@ -470,6 +479,16 @@ const App = {
         }
 
         if (result.success) {
+          try {
+            const detected = await DB.detectDatabasePurpose();
+            if (detected) {
+              CONFIG.setPurpose(detected);
+              this.applySystemPurpose(detected);
+            }
+          } catch (detectErr) {
+            console.warn("Could not auto-detect purpose:", detectErr);
+          }
+
           this.updateConnectionBadge();
           this.updateConnectionUI(); // Hides test & save buttons immediately!
           this.hideSetupNotification();
@@ -591,6 +610,8 @@ const App = {
       radio.addEventListener("change", async (e) => {
         const newPurpose = e.target.value;
         this.applySystemPurpose(newPurpose);
+        CONFIG.setPurpose(newPurpose);
+        await DB.syncDatabasePurpose(newPurpose);
         if (window.OnboardingModule) {
           OnboardingModule.selectPurpose(newPurpose);
         }

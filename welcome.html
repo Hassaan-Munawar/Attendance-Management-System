@@ -440,6 +440,50 @@
           </div>
         </div>
 
+        <!-- System Purpose Selection (For Log In / Connect) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-bold uppercase text-slate-400">
+              System Attendance Purpose *
+            </label>
+            <span class="text-[11px] text-indigo-400 font-medium flex items-center gap-1">
+              <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i> Auto-syncs with database
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="wizard-login-purpose-options">
+            <button type="button" data-login-purpose="both"
+                    class="wizard-login-purpose-btn p-3 rounded-xl border border-indigo-500 bg-indigo-500/10 text-left transition flex items-center justify-between active:scale-95">
+              <div>
+                <strong class="text-xs font-bold text-white block">Staff & Students</strong>
+                <span class="text-[10px] text-slate-300 block">All modules</span>
+              </div>
+              <div class="login-purpose-indicator w-4 h-4 rounded-full bg-indigo-600 border border-indigo-400 flex items-center justify-center text-[9px] text-white">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            </button>
+            <button type="button" data-login-purpose="staff"
+                    class="wizard-login-purpose-btn p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-700 text-left transition flex items-center justify-between active:scale-95">
+              <div>
+                <strong class="text-xs font-bold text-white block">Only Staff</strong>
+                <span class="text-[10px] text-slate-400 block">Kiosk & Shifts</span>
+              </div>
+              <div class="login-purpose-indicator w-4 h-4 rounded-full border border-slate-700 bg-slate-900 flex items-center justify-center text-[9px] text-transparent">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            </button>
+            <button type="button" data-login-purpose="students"
+                    class="wizard-login-purpose-btn p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-700 text-left transition flex items-center justify-between active:scale-95">
+              <div>
+                <strong class="text-xs font-bold text-white block">Only Students</strong>
+                <span class="text-[10px] text-slate-400 block">Teachers & Subjects</span>
+              </div>
+              <div class="login-purpose-indicator w-4 h-4 rounded-full border border-slate-700 bg-slate-900 flex items-center justify-center text-[9px] text-transparent">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <!-- Project URL Input -->
         <div>
           <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">
@@ -523,12 +567,16 @@
 
   <!-- Application Logic Modules -->
   <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
   <script src="js/onboarding.js"></script>
 
   <!-- Initialization Script -->
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       await CONFIG.init();
+      if (typeof DB !== "undefined" && DB.init) {
+        await DB.init();
+      }
       OnboardingModule.init();
 
       // Check if user is already configured and arrived without tour parameter

@@ -9,6 +9,7 @@ const OnboardingModule = {
   currentStep: 1,
   selectedPurpose: "both", // 'both' | 'staff' | 'students'
   fromQuickLogin: false,
+  userExplicitlySelectedPurpose: false,
 
   // Tailored SQL Schemas
   SCHEMAS: {
@@ -482,9 +483,25 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
     if (btnWelcomeLogin) {
       btnWelcomeLogin.addEventListener("click", () => {
         this.fromQuickLogin = true;
+        this.userExplicitlySelectedPurpose = false;
+        const saved = CONFIG.getPurpose ? CONFIG.getPurpose() : localStorage.getItem("ams_system_purpose");
+        if (saved) {
+          this.selectPurpose(saved);
+        }
         this.setStep(4);
       });
     }
+
+    // Step 4 Purpose: Purpose Options in Login/Connect Step
+    document.querySelectorAll(".wizard-login-purpose-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const purpose = btn.dataset.loginPurpose;
+        if (purpose) {
+          this.userExplicitlySelectedPurpose = true;
+          this.selectPurpose(purpose);
+        }
+      });
+    });
 
     // Step 2 Purpose: Purpose Options Click Handlers
     document.querySelectorAll(".purpose-card-option").forEach(card => {
@@ -677,6 +694,27 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
       }
     });
 
+    // Update Step 4 login purpose buttons highlight state
+    document.querySelectorAll(".wizard-login-purpose-btn").forEach(btn => {
+      const p = btn.dataset.loginPurpose;
+      const indicator = btn.querySelector(".login-purpose-indicator");
+      if (p === purpose) {
+        btn.classList.add("border-indigo-500", "bg-indigo-500/10");
+        btn.classList.remove("border-slate-800", "bg-slate-950/60");
+        if (indicator) {
+          indicator.className = "login-purpose-indicator w-4 h-4 rounded-full bg-indigo-600 border border-indigo-400 flex items-center justify-center text-[9px] text-white";
+          indicator.innerHTML = `<i class="fa-solid fa-check"></i>`;
+        }
+      } else {
+        btn.classList.remove("border-indigo-500", "bg-indigo-500/10");
+        btn.classList.add("border-slate-800", "bg-slate-950/60");
+        if (indicator) {
+          indicator.className = "login-purpose-indicator w-4 h-4 rounded-full border border-slate-700 bg-slate-900 flex items-center justify-center text-[9px] text-transparent";
+          indicator.innerHTML = `<i class="fa-solid fa-check"></i>`;
+        }
+      }
+    });
+
     this.updateTailoredSchemaUI();
   },
 
@@ -786,13 +824,32 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
           confirmButtonColor: "#4f46e5"
         });
       } else {
+        // Auto-detect purpose from Supabase database schema
+        let detectedLabel = "";
+        try {
+          if (typeof DB !== "undefined" && DB.detectDatabasePurpose) {
+            const detected = await DB.detectDatabasePurpose();
+            if (detected) {
+              if (!this.userExplicitlySelectedPurpose) {
+                this.selectPurpose(detected);
+              }
+              detectedLabel = detected === "students" ? "Only Students Attendance" :
+                              detected === "staff" ? "Only Staff Attendance" :
+                              "Staff & Students Attendance";
+            }
+          }
+        } catch (e) {}
+
         CONFIG.playSound("success");
         Swal.fire({
           icon: "success",
           title: "Connection Successful!",
-          text: "Verified communication with your Supabase database.",
+          html: `<div class="text-xs space-y-2 text-left">
+            <p class="text-slate-300">Verified communication with your Supabase database.</p>
+            ${detectedLabel ? `<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold flex items-center gap-2"><i class="fa-solid fa-circle-check"></i> Detected Database Schema: <strong>${detectedLabel}</strong></div>` : ''}
+          </div>`,
           confirmButtonColor: "#10b981",
-          timer: 2000,
+          timer: 2500,
           showConfirmButton: false
         });
       }
@@ -848,10 +905,33 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
     }
 
     if (result.success) {
-      // 1. Save and apply system purpose
-      CONFIG.setPurpose(this.selectedPurpose);
+      // 1. Intelligently determine and sync system purpose
+      let finalPurpose = this.selectedPurpose || "both";
+      try {
+        if (typeof DB !== "undefined" && DB.detectDatabasePurpose) {
+          const detected = await DB.detectDatabasePurpose();
+          if (detected) {
+            // If user didn't explicitly change purpose in this session, or database is strictly for students/staff:
+            if (!this.userExplicitlySelectedPurpose || (this.fromQuickLogin && finalPurpose === "both")) {
+              finalPurpose = detected;
+            } else if (detected === "students" && finalPurpose !== "students") {
+              finalPurpose = "students";
+            } else if (detected === "staff" && finalPurpose !== "staff") {
+              finalPurpose = "staff";
+            }
+          }
+        }
+      } catch (detectErr) {
+        console.warn("Could not auto-detect purpose on connect:", detectErr);
+      }
+
+      CONFIG.setPurpose(finalPurpose);
+      if (typeof DB !== "undefined" && DB.syncDatabasePurpose) {
+        await DB.syncDatabasePurpose(finalPurpose);
+      }
+
       if (typeof App !== "undefined" && App.applySystemPurpose) {
-        App.applySystemPurpose(this.selectedPurpose);
+        App.applySystemPurpose(finalPurpose);
       }
 
       // 2. Update UI badges & forms if in single-page environment
