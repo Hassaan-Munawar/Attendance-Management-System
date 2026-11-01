@@ -241,7 +241,7 @@
                 <span>Subject:</span>
               </span>
               <select id="dashboard-student-subject-filter" class="bg-transparent border-0 text-xs text-white font-medium focus:outline-none cursor-pointer">
-                <option value="all" class="bg-slate-950 text-white">All Subjects (Combined)</option>
+                <option value="" class="bg-slate-950 text-slate-400" disabled selected>Select Subject</option>
               </select>
             </div>
             <button id="dashboard-header-btn-1" onclick="App.triggerDashboardAction1()"
@@ -255,20 +255,34 @@
           </div>
         </div>
 
+        <!-- Attendance Overview Mode Switcher (Separate Staff & Student Overview for "both" purpose) -->
+        <div id="dashboard-mode-switcher" class="hidden flex items-center p-1 bg-slate-900/80 border border-slate-800 rounded-2xl w-fit gap-1 shadow-sm">
+          <button id="btn-dashboard-mode-staff" type="button"
+                  class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/30 active:scale-95">
+            <i class="fa-solid fa-users-gear text-xs"></i>
+            <span>Staff Attendance Overview</span>
+          </button>
+          <button id="btn-dashboard-mode-students" type="button"
+                  class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 text-slate-400 hover:text-slate-200 active:scale-95">
+            <i class="fa-solid fa-graduation-cap text-xs"></i>
+            <span>Students Attendance Overview</span>
+          </button>
+        </div>
+
         <!-- Key Performance Indicator Cards (KPIs) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <!-- Total Employees -->
+          <!-- Total Employees / Students -->
           <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 relative overflow-hidden">
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Staff</p>
+                <p id="kpi-total-staff-label" class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Staff</p>
                 <h3 id="kpi-total-staff" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">0</h3>
               </div>
               <div class="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-lg">
-                <i class="fa-solid fa-users"></i>
+                <i id="kpi-total-staff-icon" class="fa-solid fa-users"></i>
               </div>
             </div>
-            <div class="mt-3 flex items-center text-xs text-slate-400">
+            <div id="kpi-total-staff-sub" class="mt-3 flex items-center text-xs text-slate-400">
               <span class="text-indigo-400 font-semibold mr-1.5"><i class="fa-solid fa-id-badge"></i> Profiles:</span> Active in Database
             </div>
           </div>
@@ -304,7 +318,7 @@
                 <i class="fa-solid fa-clock-rotate-left"></i>
               </div>
             </div>
-            <div class="mt-3 flex items-center text-xs text-slate-400">
+            <div id="kpi-late-today-sub" class="mt-3 flex items-center text-xs text-slate-400">
               <span class="text-amber-400 font-semibold mr-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Shift:</span> Exceeded Grace
             </div>
           </div>
@@ -313,14 +327,14 @@
           <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 relative overflow-hidden">
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Approved Leave</p>
+                <p id="kpi-leaves-today-label" class="text-xs font-bold uppercase tracking-wider text-slate-400">Approved Leave</p>
                 <h3 id="kpi-leaves-today" class="text-2xl sm:text-3xl font-extrabold text-purple-400 mt-1">0</h3>
               </div>
               <div class="w-11 h-11 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-lg">
                 <i class="fa-solid fa-calendar-xmark"></i>
               </div>
             </div>
-            <div class="mt-3 flex items-center text-xs text-slate-400">
+            <div id="kpi-leaves-today-sub" class="mt-3 flex items-center text-xs text-slate-400">
               <span class="text-purple-400 font-semibold mr-1.5"><i class="fa-solid fa-plane-departure"></i> Vacation:</span> Authorized Absence
             </div>
           </div>

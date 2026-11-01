@@ -50,7 +50,7 @@ const App = {
 
     // 6. Route to requested hash or dashboard
     const hash = window.location.hash.replace("#", "");
-    const validViews = ["dashboard", "kiosk", "attendance", "employees", "classroom", "students", "leaves", "reports", "settings"];
+    const validViews = ["dashboard", "dashboard-students", "dashboard-staff", "kiosk", "attendance", "employees", "classroom", "students", "leaves", "reports", "settings"];
     if (hash && validViews.includes(hash)) {
       this.switchView(hash);
     } else {
@@ -88,6 +88,14 @@ const App = {
   // VIEW ROUTING
   // ==========================================
   switchView(viewName) {
+    if (viewName === "dashboard-students") {
+      if (window.AnalyticsModule) AnalyticsModule.currentDashboardMode = "students";
+      viewName = "dashboard";
+    } else if (viewName === "dashboard-staff") {
+      if (window.AnalyticsModule) AnalyticsModule.currentDashboardMode = "staff";
+      viewName = "dashboard";
+    }
+
     const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
     const staffOnlyViews = ["kiosk", "attendance", "employees", "leaves"];
     const studentOnlyViews = ["classroom", "students"];
@@ -289,6 +297,16 @@ const App = {
     document.querySelectorAll('input[name="settings-system-purpose"]').forEach(radio => {
       radio.checked = (radio.value === purpose);
     });
+
+    // Synchronize Analytics Module overview mode
+    if (window.AnalyticsModule) {
+      if (purpose === "students") {
+        AnalyticsModule.currentDashboardMode = "students";
+      } else if (purpose === "staff") {
+        AnalyticsModule.currentDashboardMode = "staff";
+      }
+      AnalyticsModule.updateDashboardModeUI();
+    }
 
     // Update SQL Schema display in Settings view
     if (window.OnboardingModule && OnboardingModule.SCHEMAS) {

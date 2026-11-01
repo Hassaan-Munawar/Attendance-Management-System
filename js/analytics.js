@@ -9,11 +9,86 @@ const AnalyticsModule = {
   trendChartInstance: null,
   distributionChartInstance: null,
   departmentChartInstance: null,
-  selectedDashboardSubjectId: "all",
+  selectedDashboardSubjectId: "",
+  currentDashboardMode: "staff",
   hasSetupListeners: false,
+
+  getDashboardMode() {
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    if (purpose === "students") return "students";
+    if (purpose === "staff") return "staff";
+    return this.currentDashboardMode || "staff";
+  },
+
+  async setDashboardMode(mode) {
+    this.currentDashboardMode = mode;
+    this.updateDashboardModeUI();
+    await this.initCharts();
+  },
+
+  updateDashboardModeUI() {
+    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const switcher = document.getElementById("dashboard-mode-switcher");
+    const btnStaff = document.getElementById("btn-dashboard-mode-staff");
+    const btnStudents = document.getElementById("btn-dashboard-mode-students");
+    const mode = this.getDashboardMode();
+
+    if (switcher) {
+      if (purpose === "both") {
+        switcher.classList.remove("hidden");
+        if (mode === "staff") {
+          btnStaff?.classList.add("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/30");
+          btnStaff?.classList.remove("text-slate-400", "hover:text-slate-200");
+          btnStudents?.classList.remove("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/30");
+          btnStudents?.classList.add("text-slate-400", "hover:text-slate-200");
+        } else {
+          btnStudents?.classList.add("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/30");
+          btnStudents?.classList.remove("text-slate-400", "hover:text-slate-200");
+          btnStaff?.classList.remove("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/30");
+          btnStaff?.classList.add("text-slate-400", "hover:text-slate-200");
+        }
+      } else {
+        switcher.classList.add("hidden");
+      }
+    }
+
+    // Toggle Subject Dropdown container visibility based on mode
+    const subjectFilterContainer = document.getElementById("dashboard-student-subject-filter-container");
+    if (subjectFilterContainer) {
+      if (mode === "students") {
+        subjectFilterContainer.classList.remove("hidden");
+      } else {
+        subjectFilterContainer.classList.add("hidden");
+      }
+    }
+
+    // Update Action Buttons 1 & 2
+    const btn1 = document.getElementById("dashboard-header-btn-1");
+    const btn2 = document.getElementById("dashboard-header-btn-2");
+    if (mode === "students") {
+      if (btn1) {
+        btn1.innerHTML = `<i class="fa-solid fa-graduation-cap"></i> <span>Students</span>`;
+        btn1.dataset.targetView = "students";
+      }
+      if (btn2) {
+        btn2.innerHTML = `<i class="fa-solid fa-chalkboard-user"></i> <span>Roll Call</span>`;
+        btn2.dataset.targetView = "classroom";
+      }
+    } else {
+      if (btn1) {
+        btn1.innerHTML = `<i class="fa-solid fa-list-check"></i> <span>Daily Logs</span>`;
+        btn1.dataset.targetView = "attendance";
+      }
+      if (btn2) {
+        btn2.innerHTML = `<i class="fa-solid fa-qrcode"></i> <span>Kiosk</span>`;
+        btn2.dataset.targetView = "kiosk";
+      }
+    }
+  },
 
   async initCharts() {
     this.setupEventListeners();
+    this.updateDashboardModeUI();
     await this.populateDashboardSubjectFilter();
     await this.renderDashboardKPIs();
     await this.renderAttendanceTrendsChart();
@@ -32,34 +107,58 @@ const AnalyticsModule = {
         await this.renderAttendanceTrendsChart();
         await this.renderDistributionChart();
       });
-      this.hasSetupListeners = true;
     }
+
+    const btnStaff = document.getElementById("btn-dashboard-mode-staff");
+    if (btnStaff) {
+      btnStaff.addEventListener("click", () => this.setDashboardMode("staff"));
+    }
+
+    const btnStudents = document.getElementById("btn-dashboard-mode-students");
+    if (btnStudents) {
+      btnStudents.addEventListener("click", () => this.setDashboardMode("students"));
+    }
+
+    this.hasSetupListeners = true;
   },
 
   async populateDashboardSubjectFilter() {
     const container = document.getElementById("dashboard-student-subject-filter-container");
     const select = document.getElementById("dashboard-student-subject-filter");
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
 
     if (!select || !container) return;
 
-    if (purpose === "staff") {
+    if (mode === "staff") {
       container.classList.add("hidden");
       return;
     }
 
     container.classList.remove("hidden");
     const subjects = await DB.getSubjects();
-    let html = `<option value="all" class="bg-slate-950 text-white">All Subjects (Combined)</option>`;
-    html += subjects.map(s => {
+    if (subjects.length === 0) {
+      select.innerHTML = `<option value="" disabled selected class="bg-slate-950 text-slate-400">No subjects created yet</option>`;
+      this.selectedDashboardSubjectId = "";
+      return;
+    }
+
+    // Default to first subject if not set or if set to "all" or invalid
+    if (!this.selectedDashboardSubjectId || this.selectedDashboardSubjectId === "all" || !subjects.some(s => s.id === this.selectedDashboardSubjectId)) {
+      this.selectedDashboardSubjectId = subjects[0].id;
+    }
+
+    // Notice: NO "All Subjects (Combined)" option anywhere!
+    let html = subjects.map(s => {
       const teacher = s.teacher_name ? ` - ${s.teacher_name}` : "";
-      return `<option value="${s.id}" class="bg-slate-950 text-white" ${this.selectedDashboardSubjectId === s.id ? 'selected' : ''}>${s.name}${teacher}</option>`;
+      const code = s.code ? ` [${s.code}]` : "";
+      return `<option value="${s.id}" class="bg-slate-950 text-white" ${this.selectedDashboardSubjectId === s.id ? 'selected' : ''}>${s.name}${code}${teacher}</option>`;
     }).join("");
     select.innerHTML = html;
+    select.value = this.selectedDashboardSubjectId;
   },
 
   async renderDashboardKPIs() {
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
     const today = new Date().toISOString().split("T")[0];
 
     const elTotalStaff = document.getElementById("kpi-total-staff");
@@ -71,39 +170,94 @@ const AnalyticsModule = {
     const subtitle = document.getElementById("dashboard-subtitle");
     const feedTitle = document.getElementById("dashboard-feed-title");
 
-    if (purpose === "students") {
+    const kpiTotalLabel = document.getElementById("kpi-total-staff-label") || elTotalStaff?.closest(".glass-panel")?.querySelector("p");
+    const kpiTotalSub = document.getElementById("kpi-total-staff-sub");
+    const kpiTotalIcon = document.getElementById("kpi-total-staff-icon");
+
+    const kpiLeaveLabel = document.getElementById("kpi-leaves-today-label") || elLeaves?.closest(".glass-panel")?.querySelector("p");
+    const kpiLeaveSub = document.getElementById("kpi-leaves-today-sub");
+    const kpiLateSub = document.getElementById("kpi-late-today-sub");
+
+    if (mode === "students") {
       // ------------------------------------------
       // STUDENT ATTENDANCE DASHBOARD METRICS
       // ------------------------------------------
       if (subtitle) subtitle.textContent = "Live subject-wise student attendance and classroom metrics";
       if (feedTitle) feedTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>Today's Student Roll-Calls</span>`;
 
-      const kpiStaffLabel = elTotalStaff?.closest(".glass-panel")?.querySelector("p");
-      if (kpiStaffLabel) kpiStaffLabel.textContent = "Total Students";
-      const kpiLeaveLabel = elLeaves?.closest(".glass-panel")?.querySelector("p");
-      if (kpiLeaveLabel) kpiLeaveLabel.textContent = "Absent / Excused";
-
-      const students = await DB.getStudents();
-      const activeStudents = students.filter(s => s.status !== "inactive");
-      const totalCount = activeStudents.length;
-
-      const filters = { startDate: today, endDate: today };
-      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
-        filters.subjectId = this.selectedDashboardSubjectId;
+      const subjects = await DB.getSubjects();
+      if (!this.selectedDashboardSubjectId || this.selectedDashboardSubjectId === "all" || !subjects.some(s => s.id === this.selectedDashboardSubjectId)) {
+        if (subjects.length > 0) {
+          this.selectedDashboardSubjectId = subjects[0].id;
+        } else {
+          this.selectedDashboardSubjectId = "";
+        }
       }
 
-      const todayRecords = await DB.getStudentAttendanceReport(filters);
+      const select = document.getElementById("dashboard-student-subject-filter");
+      if (select && this.selectedDashboardSubjectId && select.value !== this.selectedDashboardSubjectId) {
+        select.value = this.selectedDashboardSubjectId;
+      }
 
+      const curSubject = subjects.find(s => s.id === this.selectedDashboardSubjectId);
+      const allStudents = await DB.getStudents();
+      const activeStudents = allStudents.filter(s => s.status !== "inactive");
+
+      // Calculate total students of this specified subject only!
+      let subjectStudents = [];
+      let subjectRecords = [];
+
+      if (this.selectedDashboardSubjectId) {
+        subjectRecords = await DB.getStudentAttendanceReport({ subjectId: this.selectedDashboardSubjectId });
+        const recordStudentIds = new Set(subjectRecords.map(r => r.student_id));
+
+        if (curSubject?.class_id) {
+          // If subject is linked to a class, active students in that class belong to this subject,
+          // plus any students who have roll-call records under this subject
+          subjectStudents = activeStudents.filter(s => s.class_id === curSubject.class_id || recordStudentIds.has(s.id));
+        } else {
+          // General / unlinked subject:
+          if (recordStudentIds.size > 0) {
+            subjectStudents = activeStudents.filter(s => recordStudentIds.has(s.id));
+          } else {
+            subjectStudents = activeStudents;
+          }
+        }
+      }
+
+      const totalSubjectStudents = subjectStudents.length;
+      const subjectName = curSubject ? curSubject.name : "Subject";
+      const teacherName = curSubject?.teacher_name ? ` • ${curSubject.teacher_name}` : "";
+
+      // Total Students Heading and Subtitle
+      if (kpiTotalLabel) kpiTotalLabel.textContent = curSubject ? `Total Students (${curSubject.name})` : "Total Students";
+      if (kpiTotalIcon) kpiTotalIcon.className = "fa-solid fa-graduation-cap";
+      if (kpiTotalSub) {
+        const clsBadge = curSubject?.classes?.name ? ` [${curSubject.classes.name}${curSubject.classes.section ? ' (' + curSubject.classes.section + ')' : ''}]` : '';
+        kpiTotalSub.innerHTML = curSubject
+          ? `<span class="text-indigo-400 font-semibold mr-1.5"><i class="fa-solid fa-book-open"></i> Subject:</span> ${curSubject.name}${clsBadge}${teacherName}`
+          : `<span class="text-indigo-400 font-semibold mr-1.5"><i class="fa-solid fa-graduation-cap"></i> Profiles:</span> Active in Database`;
+      }
+
+      // Today's records for this specified subject
+      const todayRecords = subjectRecords.filter(r => r.date === today);
       const presentList = todayRecords.filter(a => a.status === "present" || a.status === "late");
       const lateList = todayRecords.filter(a => a.status === "late");
       const absentList = todayRecords.filter(a => a.status === "absent" || a.status === "excused");
 
-      const denominator = this.selectedDashboardSubjectId !== "all" 
-        ? Math.max(todayRecords.length, 1) 
-        : Math.max(totalCount, 1);
+      // Denominator is the total students of that specified subject
+      const denominator = Math.max(totalSubjectStudents, todayRecords.length, 1);
       const rate = todayRecords.length > 0 ? Math.round((presentList.length / denominator) * 100) : 0;
 
-      if (elTotalStaff) elTotalStaff.textContent = totalCount;
+      if (kpiLeaveLabel) kpiLeaveLabel.textContent = "Absent / Excused";
+      if (kpiLateSub) {
+        kpiLateSub.innerHTML = `<span class="text-amber-400 font-semibold mr-1.5"><i class="fa-solid fa-clock"></i> Roll Call:</span> Marked Late Today`;
+      }
+      if (kpiLeaveSub) {
+        kpiLeaveSub.innerHTML = `<span class="text-purple-400 font-semibold mr-1.5"><i class="fa-solid fa-user-xmark"></i> Status:</span> ${todayRecords.length > 0 ? 'Recorded in Roll Call' : 'No roll-call today'}`;
+      }
+
+      if (elTotalStaff) elTotalStaff.textContent = totalSubjectStudents;
       if (elPresent) elPresent.textContent = presentList.length;
       if (elLate) elLate.textContent = lateList.length;
       if (elLeaves) elLeaves.textContent = absentList.length;
@@ -120,10 +274,19 @@ const AnalyticsModule = {
     if (subtitle) subtitle.textContent = "Live workforce attendance and punctuality metrics";
     if (feedTitle) feedTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>Today's Clock Activity</span>`;
 
-    const kpiStaffLabel = elTotalStaff?.closest(".glass-panel")?.querySelector("p");
-    if (kpiStaffLabel) kpiStaffLabel.textContent = "Total Staff";
-    const kpiLeaveLabel = elLeaves?.closest(".glass-panel")?.querySelector("p");
+    if (kpiTotalLabel) kpiTotalLabel.textContent = "Total Staff";
+    if (kpiTotalIcon) kpiTotalIcon.className = "fa-solid fa-users";
+    if (kpiTotalSub) {
+      kpiTotalSub.innerHTML = `<span class="text-indigo-400 font-semibold mr-1.5"><i class="fa-solid fa-id-badge"></i> Profiles:</span> Active in Database`;
+    }
+
     if (kpiLeaveLabel) kpiLeaveLabel.textContent = "Approved Leave";
+    if (kpiLateSub) {
+      kpiLateSub.innerHTML = `<span class="text-amber-400 font-semibold mr-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Shift:</span> Exceeded Grace`;
+    }
+    if (kpiLeaveSub) {
+      kpiLeaveSub.innerHTML = `<span class="text-purple-400 font-semibold mr-1.5"><i class="fa-solid fa-plane-departure"></i> Vacation:</span> Authorized Absence`;
+    }
 
     const employees = await DB.getEmployees();
     const activeEmployees = employees.filter(e => e.status !== "inactive");
@@ -249,7 +412,7 @@ const AnalyticsModule = {
       this.trendChartInstance.destroy();
     }
 
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
 
     // Group records by last 10 work days
     const daysMap = new Map();
@@ -265,11 +428,11 @@ const AnalyticsModule = {
       }
     }
 
-    if (purpose === "students") {
+    if (mode === "students") {
       const startStr = Array.from(daysMap.keys())[0] || today.toISOString().split("T")[0];
       const endStr = today.toISOString().split("T")[0];
       const filters = { startDate: startStr, endDate: endStr };
-      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
+      if (this.selectedDashboardSubjectId) {
         filters.subjectId = this.selectedDashboardSubjectId;
       }
       const records = await DB.getStudentAttendanceReport(filters);
@@ -374,12 +537,12 @@ const AnalyticsModule = {
       this.distributionChartInstance.destroy();
     }
 
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
     const today = new Date().toISOString().split("T")[0];
 
-    if (purpose === "students") {
+    if (mode === "students") {
       const filters = { startDate: today, endDate: today };
-      if (this.selectedDashboardSubjectId && this.selectedDashboardSubjectId !== "all") {
+      if (this.selectedDashboardSubjectId) {
         filters.subjectId = this.selectedDashboardSubjectId;
       }
       const todayRecords = await DB.getStudentAttendanceReport(filters);
@@ -426,7 +589,7 @@ const AnalyticsModule = {
       return;
     }
 
-    // Staff or Both
+    // Staff or Both (when in staff mode)
     const todayRecords = await DB.getAttendance({ date: today });
     let present = 0, late = 0, halfDay = 0, absent = 0, leave = 0;
 
@@ -482,9 +645,9 @@ const AnalyticsModule = {
       this.departmentChartInstance.destroy();
     }
 
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
 
-    if (purpose === "students") {
+    if (mode === "students") {
       const titleEl = document.getElementById("overview-breakdown-title");
       const subEl = document.getElementById("overview-breakdown-sub");
       if (titleEl) titleEl.textContent = "Subject Attendance Performance Overview";
@@ -591,7 +754,7 @@ const AnalyticsModule = {
       return;
     }
 
-    // Staff or Both
+    // Staff mode (or Both in staff mode)
     const titleEl = document.getElementById("overview-breakdown-title");
     const subEl = document.getElementById("overview-breakdown-sub");
     if (titleEl) titleEl.textContent = "Department Compliance Performance";
@@ -659,11 +822,11 @@ const AnalyticsModule = {
   async renderSubjectOverviewCards() {
     const section = document.getElementById("dashboard-subject-overview-section");
     const container = document.getElementById("dashboard-subject-cards-container");
-    const purpose = CONFIG.getPurpose ? CONFIG.getPurpose() : "both";
+    const mode = this.getDashboardMode();
 
     if (!section || !container) return;
 
-    if (purpose === "staff") {
+    if (mode === "staff") {
       section.classList.add("hidden");
       return;
     }
@@ -773,7 +936,10 @@ const AnalyticsModule = {
   },
 
   async filterDashboardBySubject(subjectId) {
+    this.currentDashboardMode = "students";
     this.selectedDashboardSubjectId = subjectId;
+    this.updateDashboardModeUI();
+    await this.populateDashboardSubjectFilter();
     const filter = document.getElementById("dashboard-student-subject-filter");
     if (filter) filter.value = subjectId;
     await this.renderDashboardKPIs();
