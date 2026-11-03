@@ -9,8 +9,8 @@ const ReportsModule = {
   currentMonth: new Date().getMonth(), // 0-indexed
   currentYear: new Date().getFullYear(),
   reportType: "staff", // "staff" or "students"
-  selectedClassId: "all",
-  selectedSubjectId: "all",
+  selectedClassId: "",
+  selectedSubjectId: "",
   classes: [],
   subjects: [],
 
@@ -87,28 +87,44 @@ const ReportsModule = {
 
     if (classSelect) {
       this.classes = await DB.getClasses();
-      let classHtml = `<option value="all">All Classes / Grades</option>`;
-      classHtml += this.classes.map(c => `
-        <option value="${c.id}" ${this.selectedClassId === c.id ? "selected" : ""}>
-          ${c.name}${c.section ? " (" + c.section + ")" : ""}
-        </option>
-      `).join("");
-      classSelect.innerHTML = classHtml;
+      if (this.classes.length === 0) {
+        classSelect.innerHTML = `<option value="" disabled selected class="bg-slate-950 text-slate-400">No classes created</option>`;
+        this.selectedClassId = "";
+      } else {
+        if (!this.selectedClassId || !this.classes.some(c => c.id === this.selectedClassId)) {
+          this.selectedClassId = this.classes[0].id;
+        }
+        let classHtml = this.classes.map(c => `
+          <option value="${c.id}" class="bg-slate-950 text-white" ${this.selectedClassId === c.id ? "selected" : ""}>
+            ${c.name}${c.section ? " (" + c.section + ")" : ""}
+          </option>
+        `).join("");
+        classSelect.innerHTML = classHtml;
+        classSelect.value = this.selectedClassId;
+      }
     }
 
     if (subjectSelect) {
-      const classFilter = this.selectedClassId !== "all" ? this.selectedClassId : null;
+      const classFilter = this.selectedClassId || null;
       this.subjects = await DB.getSubjects(classFilter);
-      let subHtml = `<option value="all">All Subjects (Combined)</option>`;
-      subHtml += this.subjects.map(s => {
-        const teacher = s.teacher_name ? ` (${s.teacher_name})` : "";
-        return `
-          <option value="${s.id}" ${this.selectedSubjectId === s.id ? "selected" : ""}>
-            ${s.name}${s.code ? " [" + s.code + "]" : ""}${teacher}
-          </option>
-        `;
-      }).join("");
-      subjectSelect.innerHTML = subHtml;
+      if (this.subjects.length === 0) {
+        subjectSelect.innerHTML = `<option value="" disabled selected class="bg-slate-950 text-slate-400">No subjects for selected class</option>`;
+        this.selectedSubjectId = "";
+      } else {
+        if (!this.selectedSubjectId || !this.subjects.some(s => s.id === this.selectedSubjectId)) {
+          this.selectedSubjectId = this.subjects[0].id;
+        }
+        let subHtml = this.subjects.map(s => {
+          const teacher = s.teacher_name ? ` (${s.teacher_name})` : "";
+          return `
+            <option value="${s.id}" class="bg-slate-950 text-white" ${this.selectedSubjectId === s.id ? "selected" : ""}>
+              ${s.name}${s.code ? " [" + s.code + "]" : ""}${teacher}
+            </option>
+          `;
+        }).join("");
+        subjectSelect.innerHTML = subHtml;
+        subjectSelect.value = this.selectedSubjectId;
+      }
     }
   },
 
@@ -127,18 +143,32 @@ const ReportsModule = {
       // ------------------------------------------
       // STUDENT MONTHLY ATTENDANCE MATRIX (SUBJECT-WISE)
       // ------------------------------------------
-      let students = await DB.getStudents();
-      if (this.selectedClassId && this.selectedClassId !== "all") {
-        students = students.filter(s => s.class_id === this.selectedClassId);
+      if (!this.selectedClassId || !this.selectedSubjectId) {
+        tableHead.innerHTML = `
+          <tr class="bg-slate-900 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <th class="py-3 px-3 text-left">Timesheet Status</th>
+          </tr>
+        `;
+        tableBody.innerHTML = `
+          <tr>
+            <td class="py-10 text-center text-slate-400 text-xs">
+              <i class="fa-solid fa-circle-exclamation text-amber-400 text-2xl mb-2 block"></i>
+              Please select a specific class and subject to display the monthly attendance timesheet.
+            </td>
+          </tr>
+        `;
+        return;
       }
 
-      const filters = { startDate: startStr, endDate: endStr };
-      if (this.selectedClassId && this.selectedClassId !== "all") {
-        filters.classId = this.selectedClassId;
-      }
-      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
-        filters.subjectId = this.selectedSubjectId;
-      }
+      let students = await DB.getStudents();
+      students = students.filter(s => s.class_id === this.selectedClassId && s.status !== "inactive");
+
+      const filters = {
+        startDate: startStr,
+        endDate: endStr,
+        classId: this.selectedClassId,
+        subjectId: this.selectedSubjectId
+      };
 
       const monthRecords = await DB.getStudentAttendanceReport(filters);
 
@@ -411,17 +441,23 @@ const ReportsModule = {
   // ==========================================
   async exportToCSV() {
     if (this.reportType === "students") {
-      const filters = {};
-      if (this.selectedClassId && this.selectedClassId !== "all") {
-        filters.classId = this.selectedClassId;
+      if (!this.selectedClassId || !this.selectedSubjectId) {
+        Swal.fire({
+          icon: "warning",
+          title: "Selection Required",
+          text: "Please select a specific class and subject before exporting."
+        });
+        return;
       }
-      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
-        filters.subjectId = this.selectedSubjectId;
-      }
+
+      const filters = {
+        classId: this.selectedClassId,
+        subjectId: this.selectedSubjectId
+      };
 
       const records = await DB.getStudentAttendanceReport(filters);
       if (records.length === 0) {
-        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching current filters." });
+        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching the selected class and subject." });
         return;
       }
 
@@ -447,11 +483,16 @@ const ReportsModule = {
         ];
       });
 
+      const clsObj = this.classes.find(c => c.id === this.selectedClassId);
+      const subObj = this.subjects.find(s => s.id === this.selectedSubjectId);
+      const clsName = clsObj ? `_${clsObj.name.replace(/[^a-zA-Z0-9]/g, '_')}` : "";
+      const subName = subObj ? `_${subObj.name.replace(/[^a-zA-Z0-9]/g, '_')}` : "";
+
       const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement("a");
       link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `student_attendance_report_${new Date().toISOString().split("T")[0]}.csv`);
+      link.setAttribute("download", `student_attendance${clsName}${subName}_${new Date().toISOString().split("T")[0]}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -508,17 +549,23 @@ const ReportsModule = {
     }
 
     if (this.reportType === "students") {
-      const filters = {};
-      if (this.selectedClassId && this.selectedClassId !== "all") {
-        filters.classId = this.selectedClassId;
+      if (!this.selectedClassId || !this.selectedSubjectId) {
+        Swal.fire({
+          icon: "warning",
+          title: "Selection Required",
+          text: "Please select a specific class and subject before exporting."
+        });
+        return;
       }
-      if (this.selectedSubjectId && this.selectedSubjectId !== "all") {
-        filters.subjectId = this.selectedSubjectId;
-      }
+
+      const filters = {
+        classId: this.selectedClassId,
+        subjectId: this.selectedSubjectId
+      };
 
       const records = await DB.getStudentAttendanceReport(filters);
       if (records.length === 0) {
-        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching current filters." });
+        Swal.fire({ icon: "info", title: "No Data", text: "There are no student attendance records matching the selected class and subject." });
         return;
       }
 
@@ -535,10 +582,15 @@ const ReportsModule = {
         "Remarks": r.remarks || ""
       }));
 
+      const clsObj = this.classes.find(c => c.id === this.selectedClassId);
+      const subObj = this.subjects.find(s => s.id === this.selectedSubjectId);
+      const clsName = clsObj ? `_${clsObj.name.replace(/[^a-zA-Z0-9]/g, '_')}` : "";
+      const subName = subObj ? `_${subObj.name.replace(/[^a-zA-Z0-9]/g, '_')}` : "";
+
       const worksheet = XLSX.utils.json_to_sheet(data);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "Student Attendance");
-      XLSX.writeFile(workbook, `Student_Attendance_Report_${new Date().toISOString().split("T")[0]}.xlsx`);
+      XLSX.writeFile(workbook, `Student_Attendance${clsName}${subName}_${new Date().toISOString().split("T")[0]}.xlsx`);
 
       CONFIG.playSound("success");
       Swal.fire({ icon: "success", title: "Export Complete", text: "Excel workbook (.xlsx) downloaded successfully.", timer: 1500, showConfirmButton: false });
@@ -591,17 +643,18 @@ const ReportsModule = {
     if (classSelect) {
       classSelect.addEventListener("change", async e => {
         this.selectedClassId = e.target.value;
+        this.selectedSubjectId = "";
         await this.populateStudentFilters();
-        this.renderMonthlyTimesheet();
+        await this.renderMonthlyTimesheet();
       });
     }
 
     // Student Filter: Subject
     const subjectSelect = document.getElementById("report-student-subject-select");
     if (subjectSelect) {
-      subjectSelect.addEventListener("change", e => {
+      subjectSelect.addEventListener("change", async e => {
         this.selectedSubjectId = e.target.value;
-        this.renderMonthlyTimesheet();
+        await this.renderMonthlyTimesheet();
       });
     }
 

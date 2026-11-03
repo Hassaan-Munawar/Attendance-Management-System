@@ -817,13 +817,13 @@
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold uppercase text-slate-400">Class:</span>
               <select id="report-student-class-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
-                <option value="all">All Classes</option>
+                <option value="" disabled selected class="bg-slate-950 text-slate-400">Select Class</option>
               </select>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold uppercase text-slate-400">Subject:</span>
               <select id="report-student-subject-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
-                <option value="all">All Subjects (Combined)</option>
+                <option value="" disabled selected class="bg-slate-950 text-slate-400">Select Subject</option>
               </select>
             </div>
           </div>
@@ -1135,7 +1135,7 @@
                       <span id="display-connected-url" class="font-mono text-white text-xs select-all"></span>
                     </div>
                     <div>
-                      <span class="text-slate-400 block text-[11px] font-bold uppercase">Public Anon Key:</span>
+                      <span class="text-slate-400 block text-[11px] font-bold uppercase">Publishable Key:</span>
                       <div class="flex items-center gap-2">
                         <span id="display-connected-key" class="font-mono text-indigo-300 text-xs select-all">••••••••••••••••••••</span>
                         <button type="button" id="btn-toggle-connected-key" class="p-1 text-slate-400 hover:text-white transition" title="Toggle key visibility">
@@ -1147,7 +1147,7 @@
 
                   <div class="pt-2 border-t border-emerald-500/15 flex items-center gap-2 text-[11px] text-emerald-300/80">
                     <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-                    <span>Service-role admin keys are rejected. Credentials protected in local Web Crypto store.</span>
+                    <span>Service-role admin and secret keys are rejected. Credentials protected in local Web Crypto store.</span>
                   </div>
                 </div>
 
@@ -1165,7 +1165,7 @@
                   <i class="fa-solid fa-shield-halved text-base text-indigo-400 mt-0.5 flex-shrink-0"></i>
                   <div>
                     <strong class="font-bold">Credential Security Active:</strong>
-                    Provide your project's <code class="bg-indigo-950/80 px-1 rounded text-indigo-200">anon</code> key only. Do NOT provide your <code class="bg-indigo-950/80 px-1 rounded text-rose-300">service_role</code> key (it is blocked to prevent admin data exposure). Keys are encrypted using Web Crypto AES-GCM before browser storage.
+                    Provide your project's client-side <code class="bg-indigo-950/80 px-1 rounded text-indigo-200">Publishable key</code> only. Do NOT provide your <code class="bg-indigo-950/80 px-1 rounded text-rose-300">service_role</code> secret key (it is blocked to prevent admin data exposure). Keys are encrypted using Web Crypto AES-GCM before browser storage.
                   </div>
                 </div>
 
@@ -1176,11 +1176,11 @@
 
                 <div>
                   <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-bold uppercase text-slate-400">Supabase Anon Public API Key *</label>
+                    <label class="block text-xs font-bold uppercase text-slate-400">Supabase Publishable API Key *</label>
                     <span class="text-[10px] text-emerald-400 font-semibold"><i class="fa-solid fa-lock text-[9px]"></i> Encrypted on Save</span>
                   </div>
                   <div class="relative">
-                    <input type="password" id="settings-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off" spellcheck="false" class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs sm:text-sm text-white font-mono focus:border-indigo-500 focus:outline-none">
+                    <input type="password" id="settings-supabase-key" placeholder="sb_pub_... or eyJhbGci..." autocomplete="off" spellcheck="false" class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs sm:text-sm text-white font-mono focus:border-indigo-500 focus:outline-none">
                     <button type="button" id="btn-toggle-key-visibility" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1" title="Toggle visibility">
                       <i class="fa-solid fa-eye text-xs"></i>
                     </button>
@@ -1455,35 +1455,35 @@ ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_settings ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon read departments" ON departments FOR SELECT USING (true);
-CREATE POLICY "Allow anon write departments" ON departments FOR ALL USING (true);
+CREATE POLICY "Allow public read departments" ON departments FOR SELECT USING (true);
+CREATE POLICY "Allow public write departments" ON departments FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read shifts" ON shifts FOR SELECT USING (true);
-CREATE POLICY "Allow anon write shifts" ON shifts FOR ALL USING (true);
+CREATE POLICY "Allow public read shifts" ON shifts FOR SELECT USING (true);
+CREATE POLICY "Allow public write shifts" ON shifts FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read employees" ON employees FOR SELECT USING (true);
-CREATE POLICY "Allow anon write employees" ON employees FOR ALL USING (true);
+CREATE POLICY "Allow public read employees" ON employees FOR SELECT USING (true);
+CREATE POLICY "Allow public write employees" ON employees FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read attendance" ON attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write attendance" ON attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read attendance" ON attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write attendance" ON attendance FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
-CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
+CREATE POLICY "Allow public read classes" ON classes FOR SELECT USING (true);
+CREATE POLICY "Allow public write classes" ON classes FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
-CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
+CREATE POLICY "Allow public read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow public write subjects" ON subjects FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
-CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
+CREATE POLICY "Allow public read students" ON students FOR SELECT USING (true);
+CREATE POLICY "Allow public write students" ON students FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read student_attendance" ON student_attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write student_attendance" ON student_attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read student_attendance" ON student_attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write student_attendance" ON student_attendance FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read leave_requests" ON leave_requests FOR SELECT USING (true);
-CREATE POLICY "Allow anon write leave_requests" ON leave_requests FOR ALL USING (true);
+CREATE POLICY "Allow public read leave_requests" ON leave_requests FOR SELECT USING (true);
+CREATE POLICY "Allow public write leave_requests" ON leave_requests FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read settings" ON organization_settings FOR SELECT USING (true);
-CREATE POLICY "Allow anon write settings" ON organization_settings FOR ALL USING (true);
+CREATE POLICY "Allow public read settings" ON organization_settings FOR SELECT USING (true);
+CREATE POLICY "Allow public write settings" ON organization_settings FOR ALL USING (true);
 
 -- Enable Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE attendance;
@@ -1506,7 +1506,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;</code></pre>
                 <li>Create a project at <b class="text-slate-300">supabase.com</b></li>
                 <li>Go to <b class="text-slate-300">SQL Editor</b> in your Supabase dashboard</li>
                 <li>Click <b class="text-indigo-400">Copy SQL Schema</b> on the left and run it</li>
-                <li>Copy your <b class="text-slate-300">Project URL</b> and <b class="text-slate-300">Anon Key</b> from Project Settings -> API</li>
+                <li>Copy your <b class="text-slate-300">Project URL</b> and <b class="text-slate-300">Publishable Key</b> from Project Settings -> API Keys (or API)</li>
                 <li>Paste them on the left and click <b class="text-indigo-400">Save & Connect Database</b></li>
               </ol>
 

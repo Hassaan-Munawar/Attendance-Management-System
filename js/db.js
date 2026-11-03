@@ -11,7 +11,7 @@ const DB = {
 
   checkClient() {
     if (!CONFIG.client) {
-      throw new Error("Supabase is not connected. Please enter your Supabase URL and Anon Key in Settings.");
+      throw new Error("Supabase is not connected. Please enter your Supabase URL and Publishable Key in Settings.");
     }
   },
 
@@ -682,6 +682,9 @@ const DB = {
 
         if (filters.classId && filters.classId !== "all") {
           fallbackQuery = fallbackQuery.eq("class_id", filters.classId);
+        }
+        if (filters.subjectId && filters.subjectId !== "all") {
+          fallbackQuery = fallbackQuery.eq("subject_id", filters.subjectId);
         }
         if (filters.startDate) fallbackQuery = fallbackQuery.gte("date", filters.startDate);
         if (filters.endDate) fallbackQuery = fallbackQuery.lte("date", filters.endDate);

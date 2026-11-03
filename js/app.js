@@ -406,7 +406,7 @@ const App = {
         const key = document.getElementById("settings-supabase-key").value.trim();
 
         if (!url || !key) {
-          Swal.fire({ icon: "warning", title: "Missing Information", text: "Please enter your Supabase Project URL and Anon API Key." });
+          Swal.fire({ icon: "warning", title: "Missing Information", text: "Please enter your Supabase Project URL and Publishable API Key." });
           return;
         }
 
@@ -425,7 +425,7 @@ const App = {
             title: "Security Violation",
             html: `<div class="text-left text-xs space-y-2">
               <p><b>Never enter a service_role secret key in frontend applications!</b></p>
-              <p>Service-role keys bypass Row Level Security and expose full administrative rights. Please provide your public <b>anon</b> key from Supabase Dashboard -> Project Settings -> API.</p>
+              <p>Secret and service-role keys bypass Row Level Security and expose full administrative rights. Please provide your client-side <b>Publishable key</b> from Supabase Dashboard -> Project Settings -> API Keys (or API).</p>
             </div>`,
             confirmButtonColor: "#ef4444"
           });
@@ -469,7 +469,7 @@ const App = {
         const key = document.getElementById("settings-supabase-key").value.trim();
 
         if (!url || !key) {
-          Swal.fire({ icon: "warning", title: "Missing Credentials", text: "Both Supabase URL and Anon Key are required." });
+          Swal.fire({ icon: "warning", title: "Missing Credentials", text: "Both Supabase URL and Publishable Key are required." });
           return;
         }
 
@@ -488,8 +488,8 @@ const App = {
             title: "Security Alert: service_role Blocked",
             html: `<div class="text-left text-xs space-y-2">
               <p><b>You entered a service_role admin secret key.</b></p>
-              <p>To protect your database integrity, frontend client applications are prohibited from using service_role credentials. Row Level Security must be enforced via the public <b>anon</b> key.</p>
-              <p>Please enter your public <b>anon</b> key from Supabase Project Settings -> API.</p>
+              <p>To protect your database integrity, frontend client applications are prohibited from using service_role credentials. Row Level Security must be enforced via the client-side <b>Publishable key</b>.</p>
+              <p>Please enter your <b>Publishable key</b> from Supabase Project Settings -> API Keys (or API).</p>
             </div>`,
             confirmButtonColor: "#ef4444"
           });

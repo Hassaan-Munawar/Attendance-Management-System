@@ -186,26 +186,26 @@ ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_settings ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon read departments" ON departments FOR SELECT USING (true);
-CREATE POLICY "Allow anon write departments" ON departments FOR ALL USING (true);
-CREATE POLICY "Allow anon read shifts" ON shifts FOR SELECT USING (true);
-CREATE POLICY "Allow anon write shifts" ON shifts FOR ALL USING (true);
-CREATE POLICY "Allow anon read employees" ON employees FOR SELECT USING (true);
-CREATE POLICY "Allow anon write employees" ON employees FOR ALL USING (true);
-CREATE POLICY "Allow anon read attendance" ON attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write attendance" ON attendance FOR ALL USING (true);
-CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
-CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
-CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
-CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
-CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
-CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
-CREATE POLICY "Allow anon read student_attendance" ON student_attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write student_attendance" ON student_attendance FOR ALL USING (true);
-CREATE POLICY "Allow anon read leave_requests" ON leave_requests FOR SELECT USING (true);
-CREATE POLICY "Allow anon write leave_requests" ON leave_requests FOR ALL USING (true);
-CREATE POLICY "Allow anon read settings" ON organization_settings FOR SELECT USING (true);
-CREATE POLICY "Allow anon write settings" ON organization_settings FOR ALL USING (true);
+CREATE POLICY "Allow public read departments" ON departments FOR SELECT USING (true);
+CREATE POLICY "Allow public write departments" ON departments FOR ALL USING (true);
+CREATE POLICY "Allow public read shifts" ON shifts FOR SELECT USING (true);
+CREATE POLICY "Allow public write shifts" ON shifts FOR ALL USING (true);
+CREATE POLICY "Allow public read employees" ON employees FOR SELECT USING (true);
+CREATE POLICY "Allow public write employees" ON employees FOR ALL USING (true);
+CREATE POLICY "Allow public read attendance" ON attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write attendance" ON attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read classes" ON classes FOR SELECT USING (true);
+CREATE POLICY "Allow public write classes" ON classes FOR ALL USING (true);
+CREATE POLICY "Allow public read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow public write subjects" ON subjects FOR ALL USING (true);
+CREATE POLICY "Allow public read students" ON students FOR SELECT USING (true);
+CREATE POLICY "Allow public write students" ON students FOR ALL USING (true);
+CREATE POLICY "Allow public read student_attendance" ON student_attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write student_attendance" ON student_attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read leave_requests" ON leave_requests FOR SELECT USING (true);
+CREATE POLICY "Allow public write leave_requests" ON leave_requests FOR ALL USING (true);
+CREATE POLICY "Allow public read settings" ON organization_settings FOR SELECT USING (true);
+CREATE POLICY "Allow public write settings" ON organization_settings FOR ALL USING (true);
 
 -- Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE attendance;
@@ -321,18 +321,18 @@ ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leave_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_settings ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon read departments" ON departments FOR SELECT USING (true);
-CREATE POLICY "Allow anon write departments" ON departments FOR ALL USING (true);
-CREATE POLICY "Allow anon read shifts" ON shifts FOR SELECT USING (true);
-CREATE POLICY "Allow anon write shifts" ON shifts FOR ALL USING (true);
-CREATE POLICY "Allow anon read employees" ON employees FOR SELECT USING (true);
-CREATE POLICY "Allow anon write employees" ON employees FOR ALL USING (true);
-CREATE POLICY "Allow anon read attendance" ON attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write attendance" ON attendance FOR ALL USING (true);
-CREATE POLICY "Allow anon read leave_requests" ON leave_requests FOR SELECT USING (true);
-CREATE POLICY "Allow anon write leave_requests" ON leave_requests FOR ALL USING (true);
-CREATE POLICY "Allow anon read settings" ON organization_settings FOR SELECT USING (true);
-CREATE POLICY "Allow anon write settings" ON organization_settings FOR ALL USING (true);
+CREATE POLICY "Allow public read departments" ON departments FOR SELECT USING (true);
+CREATE POLICY "Allow public write departments" ON departments FOR ALL USING (true);
+CREATE POLICY "Allow public read shifts" ON shifts FOR SELECT USING (true);
+CREATE POLICY "Allow public write shifts" ON shifts FOR ALL USING (true);
+CREATE POLICY "Allow public read employees" ON employees FOR SELECT USING (true);
+CREATE POLICY "Allow public write employees" ON employees FOR ALL USING (true);
+CREATE POLICY "Allow public read attendance" ON attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write attendance" ON attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read leave_requests" ON leave_requests FOR SELECT USING (true);
+CREATE POLICY "Allow public write leave_requests" ON leave_requests FOR ALL USING (true);
+CREATE POLICY "Allow public read settings" ON organization_settings FOR SELECT USING (true);
+CREATE POLICY "Allow public write settings" ON organization_settings FOR ALL USING (true);
 
 -- Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE attendance;
@@ -432,20 +432,20 @@ ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organization_settings ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon read classes" ON classes FOR SELECT USING (true);
-CREATE POLICY "Allow anon write classes" ON classes FOR ALL USING (true);
+CREATE POLICY "Allow public read classes" ON classes FOR SELECT USING (true);
+CREATE POLICY "Allow public write classes" ON classes FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read subjects" ON subjects FOR SELECT USING (true);
-CREATE POLICY "Allow anon write subjects" ON subjects FOR ALL USING (true);
+CREATE POLICY "Allow public read subjects" ON subjects FOR SELECT USING (true);
+CREATE POLICY "Allow public write subjects" ON subjects FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read students" ON students FOR SELECT USING (true);
-CREATE POLICY "Allow anon write students" ON students FOR ALL USING (true);
+CREATE POLICY "Allow public read students" ON students FOR SELECT USING (true);
+CREATE POLICY "Allow public write students" ON students FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read student_attendance" ON student_attendance FOR SELECT USING (true);
-CREATE POLICY "Allow anon write student_attendance" ON student_attendance FOR ALL USING (true);
+CREATE POLICY "Allow public read student_attendance" ON student_attendance FOR SELECT USING (true);
+CREATE POLICY "Allow public write student_attendance" ON student_attendance FOR ALL USING (true);
 
-CREATE POLICY "Allow anon read settings" ON organization_settings FOR SELECT USING (true);
-CREATE POLICY "Allow anon write settings" ON organization_settings FOR ALL USING (true);
+CREATE POLICY "Allow public read settings" ON organization_settings FOR SELECT USING (true);
+CREATE POLICY "Allow public write settings" ON organization_settings FOR ALL USING (true);
 
 -- Enable Realtime
 ALTER PUBLICATION supabase_realtime ADD TABLE student_attendance;
@@ -785,7 +785,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
     const btn = document.getElementById("btn-wizard-test-db");
 
     if (!url || !key) {
-      Swal.fire({ icon: "warning", title: "Missing Information", text: "Please enter your Supabase Project URL and Anon API Key." });
+      Swal.fire({ icon: "warning", title: "Missing Information", text: "Please enter your Supabase Project URL and Publishable API Key." });
       return;
     }
 
@@ -808,7 +808,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
         title: "Security Violation",
         html: `<div class="text-left text-xs space-y-2">
           <p><b>Never enter a service_role secret key in frontend applications!</b></p>
-          <p>Service-role keys bypass Row Level Security. Please provide your public <b>anon</b> key from Supabase Dashboard -> Project Settings -> API.</p>
+          <p>Service-role and secret keys bypass Row Level Security. Please provide your client-side <b>Publishable key</b> from Supabase Dashboard -> Project Settings -> API Keys (or API).</p>
         </div>`,
         confirmButtonColor: "#ef4444"
       });
@@ -873,7 +873,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
     const btn = document.getElementById("btn-wizard-connect-db");
 
     if (!url || !key) {
-      Swal.fire({ icon: "warning", title: "Missing Credentials", text: "Both Supabase Project URL and Anon Key are required." });
+      Swal.fire({ icon: "warning", title: "Missing Credentials", text: "Both Supabase Project URL and Publishable Key are required." });
       return;
     }
 
@@ -897,7 +897,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
         html: `<div class="text-left text-xs space-y-2">
           <p><b>You entered a service_role admin secret key.</b></p>
           <p>To protect your database, frontend client applications are prohibited from using service_role credentials.</p>
-          <p>Please enter your public <b>anon</b> key from Supabase Project Settings -> API.</p>
+          <p>Please enter your client-side <b>Publishable key</b> from Supabase Project Settings -> API Keys (or API).</p>
         </div>`,
         confirmButtonColor: "#ef4444"
       });

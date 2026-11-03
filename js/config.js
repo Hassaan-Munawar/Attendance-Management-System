@@ -115,12 +115,17 @@ const CONFIG = {
   },
 
   /**
-   * Inspects a JWT to check if it has the dangerous service_role claim
+   * Inspects a key to check if it is a dangerous secret / service_role key
    */
   isServiceRoleKey(key) {
     if (!key || typeof key !== "string") return false;
+    const cleanKey = key.trim();
+    // Catch new Supabase secret key prefix (sb_sec_...)
+    if (cleanKey.startsWith("sb_sec_")) {
+      return true;
+    }
     try {
-      const parts = key.trim().split(".");
+      const parts = cleanKey.split(".");
       if (parts.length === 3) {
         const payloadJson = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
         const payload = JSON.parse(payloadJson);
@@ -147,7 +152,7 @@ const CONFIG = {
   },
 
   /**
-   * Masks sensitive anon key for safe UI display
+   * Masks sensitive publishable key for safe UI display
    */
   maskKey(key) {
     if (!key) return "";
@@ -216,7 +221,8 @@ const CONFIG = {
   getCredentials() {
     return {
       url: this.currentUrl || "",
-      anonKey: this.currentKey || ""
+      publishableKey: this.currentKey || "",
+      anonKey: this.currentKey || "" // Backwards compatibility alias
     };
   },
 
@@ -228,7 +234,7 @@ const CONFIG = {
     const cleanKey = key ? key.trim() : "";
 
     if (!cleanUrl || !cleanKey) {
-      return { success: false, message: "Please provide both Supabase Project URL and Anon API Key." };
+      return { success: false, message: "Please provide both Supabase Project URL and Publishable API Key." };
     }
 
     // Security check: Reject service_role admin secret key
@@ -236,7 +242,7 @@ const CONFIG = {
       return {
         success: false,
         securityViolation: true,
-        message: "SECURITY ALERT: You entered a 'service_role' secret key! Never use the service_role key in frontend browser code because it bypasses all Row Level Security and gives unrestricted administrative access. Please enter your project's public 'anon' key instead."
+        message: "SECURITY ALERT: You entered a 'service_role' / secret key! Never use service_role or secret keys in frontend browser code because they bypass all Row Level Security and give unrestricted administrative access. Please enter your project's Publishable key instead."
       };
     }
 
@@ -274,16 +280,16 @@ const CONFIG = {
   /**
    * Test Supabase connection with provided credentials and service_role guard
    */
-  async testConnection(url, anonKey) {
+  async testConnection(url, publishableKey) {
     if (!window.supabase) {
       return { success: false, message: "Supabase JS client library not loaded. Check internet connection." };
     }
 
     const cleanUrl = this.sanitizeUrl(url);
-    const cleanKey = anonKey ? anonKey.trim() : "";
+    const cleanKey = publishableKey ? publishableKey.trim() : "";
 
     if (!cleanUrl || !cleanKey) {
-      return { success: false, message: "Please provide both Supabase Project URL and Anon API Key." };
+      return { success: false, message: "Please provide both Supabase Project URL and Publishable API Key." };
     }
 
     // Security check: Block service_role key
@@ -291,7 +297,7 @@ const CONFIG = {
       return {
         success: false,
         securityViolation: true,
-        message: "SECURITY ALERT: You entered a 'service_role' secret key! Do NOT test or use this key on the client side. Please provide your public 'anon' key."
+        message: "SECURITY ALERT: You entered a 'service_role' / secret key! Do NOT test or use this key on the client side. Please provide your Publishable key."
       };
     }
 

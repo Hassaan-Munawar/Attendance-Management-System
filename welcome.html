@@ -365,10 +365,10 @@
               <h4 class="font-bold text-sm text-white">Extract API Credentials</h4>
             </div>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Navigate to <b class="text-slate-200">Project Settings -> API</b>. Copy your <b class="text-indigo-400">Project URL</b> and the public <b class="text-indigo-400">anon</b> key.
+              Navigate to <b class="text-slate-200">Project Settings -> API Keys</b>. Copy your <b class="text-indigo-400">Project URL</b> and the client-side <b class="text-indigo-400">Publishable key</b>.
             </p>
             <p class="text-[11px] text-amber-400/90 font-medium">
-              <i class="fa-solid fa-shield-halved mr-1"></i> Never use service_role key; our client blocks it for your security.
+              <i class="fa-solid fa-shield-halved mr-1"></i> Never use Secret / service_role keys; our client blocks them for your security.
             </p>
           </div>
         </div>
@@ -424,7 +424,7 @@
           Connect Your Supabase Project
         </h2>
         <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
-          Enter your Project URL and Public Anon Key. Once connected, you will be directed straight to your dashboard.
+          Enter your Project URL and Publishable Key. Once connected, you will be directed straight to your dashboard.
         </p>
       </div>
 
@@ -435,7 +435,7 @@
           <div class="space-y-1">
             <strong class="font-bold text-white block">Client-Side Encryption Active</strong>
             <p class="text-[11px] leading-relaxed text-indigo-200/80">
-              Credentials are encrypted using browser Web Crypto AES-GCM before local storage. The public <code class="bg-indigo-950 px-1 py-0.5 rounded text-indigo-200 font-mono">anon</code> key is required. Secret <code class="bg-indigo-950 px-1 py-0.5 rounded text-rose-300 font-mono">service_role</code> keys are prohibited and blocked.
+              Credentials are encrypted using browser Web Crypto AES-GCM before local storage. The client-side <code class="bg-indigo-950 px-1 py-0.5 rounded text-indigo-200 font-mono">Publishable key</code> is required. Secret <code class="bg-indigo-950 px-1 py-0.5 rounded text-rose-300 font-mono">service_role</code> keys are prohibited and blocked.
             </p>
           </div>
         </div>
@@ -496,16 +496,16 @@
           </div>
         </div>
 
-        <!-- Anon Key Input -->
+        <!-- Publishable Key Input -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <label class="block text-xs font-bold uppercase text-slate-400">
-              Supabase Anon Public API Key *
+              Supabase Publishable API Key *
             </label>
             <span class="text-[10px] text-emerald-400 font-semibold"><i class="fa-solid fa-lock text-[9px]"></i> AES-GCM Protected</span>
           </div>
           <div class="relative">
-            <input type="password" id="wizard-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            <input type="password" id="wizard-supabase-key" placeholder="sb_pub_... or eyJhbGciOi..."
                    autocomplete="off" spellcheck="false"
                    class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs sm:text-sm text-white font-mono focus:border-indigo-500 focus:outline-none">
             <button type="button" id="btn-wizard-toggle-key" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1" title="Toggle visibility">
