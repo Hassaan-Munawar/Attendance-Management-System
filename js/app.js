@@ -360,7 +360,7 @@ const App = {
     const endInput = document.getElementById("settings-work-end");
     const graceInput = document.getElementById("settings-grace-period");
 
-    if (nameInput) nameInput.value = settings.company_name || "Apex Enterprise";
+    if (nameInput) nameInput.value = settings.company_name || "Hassaan's AMS";
     if (startInput) startInput.value = (settings.office_start_time || "09:00").substring(0, 5);
     if (endInput) endInput.value = (settings.office_end_time || "18:00").substring(0, 5);
     if (graceInput) graceInput.value = settings.grace_period_minutes ?? 15;

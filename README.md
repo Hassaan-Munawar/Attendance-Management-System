@@ -1,4 +1,4 @@
-# 🏢 Apex Attendance - Enterprise & Academic Attendance Management System
+# 🏢 Hassaan's AMS - Enterprise & Academic Attendance Management System
 
 A complete, modern, professional **Attendance Management System** built with **HTML5, Tailwind CSS, modular JavaScript (ES6+)**, and **Supabase Database**.
 

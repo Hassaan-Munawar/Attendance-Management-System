@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Apex Attendance - Enterprise Attendance Management System</title>
+  <title>Hassaan's AMS</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="favicon.svg">
 
@@ -73,7 +73,7 @@
           </div>
           <div>
             <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white flex items-center gap-1.5 company-brand-name">
-              Apex Attendance
+              Hassaan's AMS
             </h1>
             <span class="text-[10px] font-mono uppercase tracking-widest text-indigo-400 font-semibold">Supabase Native</span>
           </div>
@@ -1421,7 +1421,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 -- 10. ORGANIZATION SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    company_name VARCHAR(150) DEFAULT 'Apex Academy & Enterprise',
+    company_name VARCHAR(150) DEFAULT 'Hassaan''s AMS',
     office_start_time TIME DEFAULT '09:00:00',
     office_end_time TIME DEFAULT '18:00:00',
     grace_period_minutes INTEGER DEFAULT 15,

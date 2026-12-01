@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 -- 9. ORGANIZATION SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    company_name VARCHAR(150) DEFAULT 'Apex Academy & Enterprise',
+    company_name VARCHAR(150) DEFAULT 'Hassaan''s AMS',
     office_start_time TIME DEFAULT '09:00:00',
     office_end_time TIME DEFAULT '18:00:00',
     grace_period_minutes INTEGER DEFAULT 15,
@@ -296,7 +296,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 -- 6. ORGANIZATION SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    company_name VARCHAR(150) DEFAULT 'Apex Enterprise',
+    company_name VARCHAR(150) DEFAULT 'Hassaan''s AMS',
     office_start_time TIME DEFAULT '09:00:00',
     office_end_time TIME DEFAULT '18:00:00',
     grace_period_minutes INTEGER DEFAULT 15,
@@ -409,7 +409,7 @@ ALTER TABLE student_attendance DROP CONSTRAINT IF EXISTS unique_student_class_da
 -- 4. ORGANIZATION / SCHOOL SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    company_name VARCHAR(150) DEFAULT 'Apex Academy',
+    company_name VARCHAR(150) DEFAULT 'Hassaan''s AMS',
     office_start_time TIME DEFAULT '08:30:00',
     office_end_time TIME DEFAULT '15:30:00',
     grace_period_minutes INTEGER DEFAULT 15,
@@ -953,7 +953,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE subjects;`
       Swal.fire({
         icon: "success",
         title: "Connected Successfully!",
-        text: `Welcome to Apex Attendance! Directing to dashboard...`,
+        text: `Welcome to Hassaan's AMS! Directing to dashboard...`,
         timer: 1600,
         showConfirmButton: false
       });

@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 -- 9. ORGANIZATION SETTINGS TABLE
 CREATE TABLE IF NOT EXISTS organization_settings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    company_name VARCHAR(150) DEFAULT 'Apex Academy & Enterprise',
+    company_name VARCHAR(150) DEFAULT 'Hassaan''s AMS',
     office_start_time TIME DEFAULT '09:00:00',
     office_end_time TIME DEFAULT '18:00:00',
     grace_period_minutes INTEGER DEFAULT 15,
