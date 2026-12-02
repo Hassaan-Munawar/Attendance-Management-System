@@ -3,6 +3,10 @@
  * Manages leave requests, approvals, balance quotas, and automated attendance sync
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const LeaveModule = {
   currentTab: "all",
 

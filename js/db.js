@@ -4,6 +4,10 @@
  * Supports Institutional Staff/Teachers, Classroom Student Attendance, Departments, and Shifts.
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const DB = {
   async init() {
     await CONFIG.init();

@@ -5,6 +5,10 @@
  * Provides instant login for existing project owners.
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const OnboardingModule = {
   currentStep: 1,
   selectedPurpose: "both", // 'both' | 'staff' | 'students'

@@ -3,6 +3,10 @@
  * Handles Employee Directory, Profiles, Creation, Updates, and Deletion
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const EmployeeModule = {
   allEmployees: [],
   currentFilterDept: "all",

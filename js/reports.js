@@ -5,6 +5,10 @@
  * Fully supports subject-wise attendance taken by different teachers
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const ReportsModule = {
   currentMonth: new Date().getMonth(), // 0-indexed
   currentYear: new Date().getFullYear(),

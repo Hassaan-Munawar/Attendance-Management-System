@@ -3,6 +3,10 @@
  * Allows teachers to take daily classroom attendance, manage classes, and maintain student rosters.
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const StudentModule = {
   classes: [],
   subjects: [],

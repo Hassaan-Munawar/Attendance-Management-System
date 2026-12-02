@@ -3,6 +3,10 @@
  * Manages secure Supabase client credentials, service_role protection, and connection state
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const CryptoSecurity = {
   // Web Crypto API Key derivation
   async getKey() {

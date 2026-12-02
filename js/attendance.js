@@ -3,6 +3,10 @@
  * Manages live clock-in/out, facial photo capture, PIN verification, and daily logs
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const AttendanceModule = {
   currentStream: null,
   capturedPhotoBase64: null,

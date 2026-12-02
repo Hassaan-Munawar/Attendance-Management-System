@@ -5,6 +5,10 @@
  * Fully supports subject-wise attendance overview for students
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const AnalyticsModule = {
   trendChartInstance: null,
   distributionChartInstance: null,

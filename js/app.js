@@ -3,6 +3,10 @@
  * Controls navigation, Supabase connectivity, database initialization, teacher & student workflows, and view routing
  */
 
+document.addEventListener('contextmenu', function(event) {
+  event.preventDefault(); 
+});
+
 const App = {
   currentView: "dashboard",
 
